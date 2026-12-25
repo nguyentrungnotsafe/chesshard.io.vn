@@ -15,6 +15,7 @@ import { fetchLeaderboard, fetchRatingHistory } from '../services/database';
 import type { LeaderboardEntry, RatingHistoryPoint } from '../types/chess';
 import { formatWinRate } from '../utils/elo';
 import { AI_LEVELS, TERMINATION_LABELS_VI } from '../utils/constants';
+import heroArenaImg from '../assets/images/chesshard_hero_arena_1798109950376.jpg';
 
 export const DashboardPage: React.FC = () => {
   const { firebaseUser, profile, games } = useApp();
@@ -57,7 +58,7 @@ export const DashboardPage: React.FC = () => {
       {/* Open Architectural Hero */}
       <section className="relative overflow-hidden border-b border-white/[0.08] -mx-4 sm:-mx-6 lg:-mx-10 -mt-5 sm:-mt-8 lg:-mt-10 px-4 sm:px-6 lg:px-10 pt-10 pb-12 sm:pt-14 sm:pb-16 lg:pt-20 lg:pb-20">
         <img
-          src="/src/assets/images/chesshard_hero_arena_1798109950376.jpg"
+          src={heroArenaImg}
           alt="Bàn cờ ChessHard"
           referrerPolicy="no-referrer"
           className="absolute inset-0 w-full h-full object-cover object-[72%_42%] opacity-48"
@@ -118,6 +119,13 @@ export const DashboardPage: React.FC = () => {
               className="group inline-flex items-center gap-1.5 text-[13px] font-medium text-[#E5E3DE] hover:text-[#4092FF] pb-1 border-b border-white/25 hover:border-[#4092FF] transition-colors whitespace-nowrap"
             >
               Đấu với Stockfish 19
+              <ArrowUpRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+            </Link>
+            <Link
+              to="/coach-trung"
+              className="group inline-flex items-center gap-1.5 text-[13px] font-medium text-[#9EBCE8] hover:text-[#F2F0EC] pb-1 border-b border-[#4092FF]/35 hover:border-[#F2F0EC]/60 transition-colors whitespace-nowrap"
+            >
+              Học cùng HLV Trung
               <ArrowUpRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
             </Link>
           </div>

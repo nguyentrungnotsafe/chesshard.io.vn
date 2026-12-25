@@ -300,6 +300,16 @@
   animation: ch-arrow-fade 280ms ease-out both;
 }
 
+@keyframes ch-voice-wave {
+  0%, 100% { transform: scaleY(0.3); opacity: 0.55; }
+  50% { transform: scaleY(1); opacity: 1; }
+}
+
+.ch-voice-bar {
+  transform-origin: center;
+  animation: ch-voice-wave 900ms ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

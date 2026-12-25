@@ -15,6 +15,15 @@ export const PlayHubPage: React.FC = () => {
     },
     {
       index: '02',
+      to: '/coach-trung',
+      title: 'Huấn luyện viên Trung',
+      meta: 'Giọng nam tiếng Việt · Bài học & Phân tích',
+      desc: 'Đấu cờ cùng Trung, học lộ trình 12 bài từ cơ bản đến tàn cuộc, nghe giải thích bằng giọng nam ấm áp và vẽ mũi tên trực quan.',
+      cta: 'Vào học cùng Trung',
+      accent: 'text-[#6BB0FF]',
+    },
+    {
+      index: '03',
       to: '/play/ai?level=16',
       title: 'Thử thách 4000+ Extreme',
       meta: 'Không giới hạn sức mạnh',
@@ -23,7 +32,7 @@ export const PlayHubPage: React.FC = () => {
       accent: 'text-[#CBB47E]',
     },
     {
-      index: '03',
+      index: '04',
       to: '/play/online',
       title: 'Đấu trường trực tuyến',
       meta: 'Xếp hạng ELO · Phòng riêng',
@@ -32,7 +41,7 @@ export const PlayHubPage: React.FC = () => {
       accent: 'text-[#6BB0FF]',
     },
     {
-      index: '04',
+      index: '05',
       to: '/play/local',
       title: 'Hai kỳ thủ cùng máy',
       meta: 'Đối kháng trực tiếp',
@@ -41,7 +50,7 @@ export const PlayHubPage: React.FC = () => {
       accent: 'text-[#6BB0FF]',
     },
     {
-      index: '05',
+      index: '06',
       to: '/analysis',
       title: 'Phòng phân tích & Bàn cờ tự do',
       meta: 'FEN / PGN · AI Coach tiếng Việt',

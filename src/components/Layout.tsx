@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   BarChart3,
   Bot,
+  GraduationCap,
   History,
   Home,
   LogOut,
@@ -28,6 +29,7 @@ export const Layout: React.FC = () => {
     { to: '/', label: labels.home, icon: Home, end: true },
     { to: '/play', label: labels.playNow, icon: Play, end: true },
     { to: '/play/ai', label: labels.playAI, icon: Bot },
+    { to: '/coach-trung', label: labels.coachTrung, icon: GraduationCap },
     { to: '/play/online', label: labels.playOnline, icon: Swords },
   ];
 

@@ -12,6 +12,7 @@ import {
 import { ChessHardLogo } from '../components/ChessHardLogo';
 import { useApp } from '../context/AppContext';
 import { isUsernameAvailable } from '../services/database';
+import heroArenaImg from '../assets/images/chesshard_hero_arena_1798109950376.jpg';
 
 interface AuthPageProps {
   mode: 'login' | 'register';
@@ -155,7 +156,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ mode }) => {
       {/* Left Atmospheric Art Panel */}
       <div className="hidden lg:flex lg:col-span-6 relative overflow-hidden border-r border-white/[0.08] bg-[#070A10]">
         <img
-          src="/src/assets/images/chesshard_hero_arena_1798109950376.jpg"
+          src={heroArenaImg}
           alt="Đấu trường cờ vua ChessHard"
           className="absolute inset-0 w-full h-full object-cover opacity-52"
         />

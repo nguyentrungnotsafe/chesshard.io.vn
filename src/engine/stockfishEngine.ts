@@ -42,14 +42,17 @@ export class StockfishWorkerEngine {
     if (this.readyPromise) return this.readyPromise;
 
     this.readyPromise = (async () => {
+      const base = import.meta.env.BASE_URL || '/';
       const supportsWasm = typeof WebAssembly === 'object' && typeof WebAssembly.instantiate === 'function';
-      const url = supportsWasm ? '/engine/stockfish-19-lite-single.js' : '/engine/stockfish-19-asm.js';
+      const url = supportsWasm
+        ? `${base}engine/stockfish-19-lite-single.js`
+        : `${base}engine/stockfish-19-asm.js`;
       this.engineFlavor = supportsWasm ? 'wasm' : 'asm';
 
       await this.spawnWorker(url).catch(async () => {
         // Fallback to asm.js if WASM fails in constrained browser
         this.engineFlavor = 'asm';
-        await this.spawnWorker('/engine/stockfish-19-asm.js');
+        await this.spawnWorker(`${base}engine/stockfish-19-asm.js`);
       });
 
       this.ready = true;

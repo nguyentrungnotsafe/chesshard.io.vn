@@ -22,6 +22,72 @@ const ai =
       })
     : null;
 
+// Dedicated v1beta client for Gemini 3.8 TTS (speech_metadata & speech_config require v1beta).
+const audioAi =
+  geminiApiKey && geminiApiKey !== 'MY_GEMINI_API_KEY'
+    ? new GoogleGenAI({
+        apiKey: geminiApiKey,
+        apiVersion: 'v1beta',
+        httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+      })
+    : null;
+
+const SQUARE_RE = /^[a-h][1-8]$/;
+const ALLOWED_MALE_VOICES = new Set(['Charon', 'Fenrir', 'Puck']);
+const ALLOWED_ARROW_ROLES = new Set(['best', 'threat', 'plan', 'blunder']);
+
+type ApiErrorCode = 'CREDITS_DEPLETED' | 'RATE_LIMITED' | 'AUTH_ERROR' | 'NOT_FOUND' | 'UPSTREAM_ERROR';
+
+let geminiCreditsCooldownUntil = 0;
+
+function extractApiErrorStatus(err: unknown): { status: number; code: ApiErrorCode; message: string } {
+  const raw = err instanceof Error ? err.message : String(err);
+  if (/402|prepayment credits|billing/i.test(raw)) {
+    return {
+      status: 402,
+      code: 'CREDITS_DEPLETED',
+      message: 'Tín dụng Gemini API đã hết (402). Đang dùng chế độ dự phòng cục bộ — bạn có thể nạp thêm trong Settings > Secrets để bật giọng Gemini.',
+    };
+  }
+  if (/429|RESOURCE_EXHAUSTED/i.test(raw)) {
+    return {
+      status: 429,
+      code: 'RATE_LIMITED',
+      message: 'Đã chạm giới hạn hạn mức Gemini API (429). Vui lòng thử lại sau hoặc kiểm tra gói API trong Settings > Secrets.',
+    };
+  }
+  if (/403|PERMISSION_DENIED|API_KEY_INVALID/i.test(raw)) {
+    return {
+      status: 403,
+      code: 'AUTH_ERROR',
+      message: 'Khóa Gemini API không hợp lệ hoặc thiếu quyền (403). Vui lòng kiểm tra Settings > Secrets.',
+    };
+  }
+  if (/404|NOT_FOUND/i.test(raw)) {
+    return {
+      status: 502,
+      code: 'NOT_FOUND',
+      message: 'Không tìm thấy mô hình Gemini được yêu cầu trên máy chủ.',
+    };
+  }
+  return {
+    status: 502,
+    code: 'UPSTREAM_ERROR',
+    message: 'Dịch vụ AI tạm thời gián đoạn. Vui lòng thử lại sau giây lát.',
+  };
+}
+
+function recordGeminiCreditsDepleted(): void {
+  const alreadyCoolingDown = Date.now() < geminiCreditsCooldownUntil;
+  geminiCreditsCooldownUntil = Date.now() + 5 * 60_000;
+  if (!alreadyCoolingDown) {
+    console.warn('Gemini API billing cooldown active (402 prepayment credits depleted). Serving honest fallback state for 5m.');
+  }
+}
+
+const CREDITS_DEPLETED_MSG =
+  'Tín dụng Gemini API đã hết (402). Đang dùng chế độ dự phòng cục bộ — bạn có thể nạp thêm trong Settings > Secrets để bật giọng Gemini.';
+
 const app = express();
 app.use(express.json({ limit: '1mb' }));
 
@@ -31,6 +97,9 @@ app.get('/api/health', (_req, res) => {
     ok: true,
     service: 'chesshard-server',
     geminiCoachAvailable: Boolean(ai),
+    coachTrungAvailable: Boolean(ai),
+    coachTtsAvailable: Boolean(audioAi),
+    geminiCreditsDepleted: Date.now() < geminiCreditsCooldownUntil,
   });
 });
 
@@ -66,7 +135,7 @@ app.post('/api/elo/calculate', (req, res) => {
 
 // Grounded Vietnamese AI Chess Coach endpoint (Gemini Interactions API + verified Stockfish fallback)
 app.post('/api/coach', async (req, res) => {
-  const ctx = req.body as Partial<CoachContext> | undefined;
+  const ctx = req.body as (Partial<CoachContext> & { retry?: boolean }) | undefined;
   if (
     !ctx ||
     typeof ctx.moveNumber !== 'number' ||
@@ -86,11 +155,25 @@ app.post('/api/coach', async (req, res) => {
     return;
   }
 
+  if (ctx.retry) {
+    geminiCreditsCooldownUntil = 0;
+  }
+
   const safeCtx = ctx as CoachContext;
   const ruleExplanation = generateRuleBasedVietnameseExplanation(safeCtx);
 
   if (!ai) {
-    res.json({ explanation: ruleExplanation, source: 'rule' });
+    res.json({ explanation: ruleExplanation, source: 'rule', code: 'AUTH_ERROR', creditsDepleted: false });
+    return;
+  }
+
+  if (Date.now() < geminiCreditsCooldownUntil) {
+    res.json({
+      explanation: ruleExplanation,
+      source: 'rule',
+      code: 'CREDITS_DEPLETED',
+      creditsDepleted: true,
+    });
     return;
   }
 
@@ -129,8 +212,288 @@ app.post('/api/coach', async (req, res) => {
     }
     res.json({ explanation: ruleExplanation, source: 'rule' });
   } catch (err) {
+    const mapped = extractApiErrorStatus(err);
+    if (mapped.code === 'CREDITS_DEPLETED') {
+      recordGeminiCreditsDepleted();
+      res.json({
+        explanation: ruleExplanation,
+        source: 'rule',
+        code: 'CREDITS_DEPLETED',
+        creditsDepleted: true,
+      });
+      return;
+    }
     console.warn('Gemini coach fallback to rule-based:', err instanceof Error ? err.message : String(err));
-    res.json({ explanation: ruleExplanation, source: 'rule' });
+    res.json({ explanation: ruleExplanation, source: 'rule', code: mapped.code });
+  }
+});
+
+// Coach Trung — Warm, encouraging Vietnamese chess mentor chat + tactical arrows
+app.post('/api/coach/trung/chat', async (req, res) => {
+  const body = req.body as {
+    mode?: 'play' | 'lesson' | 'analyze';
+    fen?: string;
+    userMessage?: string;
+    retry?: boolean;
+    lastMove?: { san?: string; uci?: string; color?: 'w' | 'b'; moveNumber?: number };
+    evalScore?: { type: 'cp' | 'mate'; value: number };
+    bestMove?: { san?: string; uci?: string };
+    pv?: string[];
+    cpLoss?: number;
+    classification?: string;
+    lessonContext?: { title?: string; goal?: string; stepInstruction?: string };
+    history?: Array<{ role?: string; text?: string }>;
+  };
+
+  if (!body || typeof body.fen !== 'string' || body.fen.trim().length < 10 || body.fen.length > 140) {
+    res.status(400).json({ error: 'Thiếu thế cờ FEN hợp lệ.' });
+    return;
+  }
+
+  if (body.retry) {
+    geminiCreditsCooldownUntil = 0;
+  }
+
+  if (!ai) {
+    res.json({
+      ok: false,
+      code: 'AUTH_ERROR',
+      error: 'Chưa cấu hình GEMINI_API_KEY trên máy chủ. Bạn vẫn có thể xem phân tích cục bộ từ Stockfish 19.',
+    });
+    return;
+  }
+
+  if (Date.now() < geminiCreditsCooldownUntil) {
+    res.json({
+      ok: false,
+      code: 'CREDITS_DEPLETED',
+      error: CREDITS_DEPLETED_MSG,
+    });
+    return;
+  }
+
+  const mode = body.mode === 'lesson' || body.mode === 'analyze' ? body.mode : 'play';
+  const userMessage = typeof body.userMessage === 'string' ? body.userMessage.trim().slice(0, 400) : '';
+  const historySlice = Array.isArray(body.history)
+    ? body.history
+        .slice(-6)
+        .filter((h) => (h?.role === 'user' || h?.role === 'coach') && typeof h?.text === 'string')
+        .map((h) => `${h.role === 'user' ? 'Học viên' : 'HLV Trung'}: ${h.text!.slice(0, 260)}`)
+    : [];
+
+  const evalSummary =
+    body.evalScore && (body.evalScore.type === 'cp' || body.evalScore.type === 'mate') && typeof body.evalScore.value === 'number'
+      ? formatScore(body.evalScore)
+      : 'Chưa có đánh giá sâu';
+
+  const contextLines = [
+    `Chế độ: ${mode === 'play' ? 'Đấu cờ cùng học viên' : mode === 'lesson' ? 'Giảng bài học tương tác' : 'Phân tích ván cờ'}`,
+    `Thế cờ hiện tại (FEN): ${body.fen.trim()}`,
+    `Đánh giá từ Stockfish 19 (góc nhìn Trắng): ${evalSummary}`,
+    body.lastMove?.san
+      ? `Nước vừa đi: #${body.lastMove.moveNumber ?? '?'} ${body.lastMove.color === 'b' ? 'Đen' : 'Trắng'} đi ${body.lastMove.san} (${body.lastMove.uci ?? ''})`
+      : '',
+    body.bestMove?.san
+      ? `Nước mạnh nhất Stockfish đề xuất: ${body.bestMove.san} (${body.bestMove.uci ?? ''})`
+      : '',
+    Array.isArray(body.pv) && body.pv.length > 0 ? `Chuỗi nước chính (PV): ${body.pv.slice(0, 5).join(' ')}` : '',
+    typeof body.cpLoss === 'number' ? `Mất điểm centipawn: ${Math.round(body.cpLoss)}` : '',
+    typeof body.classification === 'string' ? `Phân loại: ${body.classification}` : '',
+    body.lessonContext?.title ? `Bài học: ${body.lessonContext.title}` : '',
+    body.lessonContext?.goal ? `Mục tiêu bài học: ${body.lessonContext.goal}` : '',
+    body.lessonContext?.stepInstruction ? `Hướng dẫn bước này: ${body.lessonContext.stepInstruction}` : '',
+    historySlice.length > 0 ? `Lịch sử trò chuyện gần đây:\n${historySlice.join('\n')}` : '',
+    userMessage
+      ? `Câu hỏi của học viên: "${userMessage}"`
+      : 'Hãy đưa ra một nhận xét ngắn gọn, ấm áp, khích lệ cho thế cờ hoặc nước đi vừa rồi.',
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  try {
+    const interaction = await ai.interactions.create({
+      model: 'gemini-helium',
+      input: contextLines,
+      system_instruction: [
+        'Bạn là Trung — huấn luyện viên cờ vua nam người Việt ngoài 30 tuổi, giọng ấm áp, điềm tĩnh, khích lệ học viên.',
+        'Xưng hô "mình" hoặc "anh Trung" và gọi người học là "bạn".',
+        'Trả lời ngắn gọn 2–3 câu tiếng Việt tự nhiên, rõ ràng để phù hợp đọc thành tiếng (không dùng markdown, không ký hiệu **, không gạch đầu dòng, không emoji).',
+        'CHỈ dựa vào dữ liệu Stockfish 19 được cung cấp; tuyệt đối KHÔNG tự bịa nước chiếu hết hoặc chiến thuật không có trong dữ liệu.',
+        'Nếu hữu ích, gợi ý 1–2 mũi tên trực quan trên bàn cờ bằng tọa độ ô chuẩn (a1–h8), ưu tiên nước mạnh nhất của Stockfish (role "best") hoặc hướng kế hoạch/đe dọa (role "plan", "threat", "blunder").',
+      ].join(' '),
+      generation_config: { thinking_level: 'low' },
+      response_format: {
+        type: 'text',
+        mime_type: 'application/json',
+        schema: {
+          type: 'object',
+          properties: {
+            reply: {
+              type: 'string',
+              description: 'Lời nhận xét hoặc giải đáp tiếng Việt tự nhiên, ấm áp, 2-3 câu, sẵn sàng để đọc thành tiếng.',
+            },
+            arrows: {
+              type: 'array',
+              description: 'Tối đa 2 mũi tên chỉ dẫn trên bàn cờ với ô từ a1 đến h8.',
+              items: {
+                type: 'object',
+                properties: {
+                  from: { type: 'string' },
+                  to: { type: 'string' },
+                  role: { type: 'string', enum: ['best', 'threat', 'plan', 'blunder'] },
+                },
+                required: ['from', 'to', 'role'],
+              },
+            },
+          },
+          required: ['reply', 'arrows'],
+        },
+      },
+      store: false,
+    });
+
+    const rawJson = interaction.output_text?.trim();
+    if (!rawJson) {
+      res.status(502).json({ error: 'HLV Trung chưa trả về phản hồi. Bạn thử hỏi lại nhé.' });
+      return;
+    }
+
+    const parsed = JSON.parse(rawJson) as {
+      reply?: string;
+      arrows?: Array<{ from?: string; to?: string; role?: string }>;
+    };
+
+    const reply = typeof parsed.reply === 'string' ? parsed.reply.trim() : '';
+    if (!reply) {
+      res.status(502).json({ error: 'Phản hồi từ HLV Trung trống. Bạn vui lòng thử lại.' });
+      return;
+    }
+
+    const arrows = Array.isArray(parsed.arrows)
+      ? parsed.arrows
+          .filter(
+            (a) =>
+              typeof a?.from === 'string' &&
+              typeof a?.to === 'string' &&
+              SQUARE_RE.test(a.from) &&
+              SQUARE_RE.test(a.to) &&
+              a.from !== a.to,
+          )
+          .slice(0, 3)
+          .map((a) => ({
+            from: a.from!,
+            to: a.to!,
+            role: ALLOWED_ARROW_ROLES.has(a.role ?? '') ? (a.role as 'best' | 'threat' | 'plan' | 'blunder') : 'plan',
+          }))
+      : [];
+
+    res.json({ ok: true, reply, arrows, source: 'gemini' });
+  } catch (err) {
+    const mapped = extractApiErrorStatus(err);
+    if (mapped.code === 'CREDITS_DEPLETED') {
+      recordGeminiCreditsDepleted();
+      res.json({ ok: false, code: mapped.code, error: mapped.message });
+      return;
+    }
+    console.warn('Coach Trung chat error:', err instanceof Error ? err.message : String(err));
+    res.status(mapped.status).json({ ok: false, code: mapped.code, error: mapped.message });
+  }
+});
+
+// Coach Trung — Vietnamese male voice TTS via Gemini 3.8 Flash Lite TTS (v1beta)
+app.post('/api/coach/trung/tts', async (req, res) => {
+  const { text, voice, retry } = (req.body ?? {}) as { text?: unknown; voice?: unknown; retry?: boolean };
+  if (typeof text !== 'string' || !text.trim()) {
+    res.status(400).json({ error: 'Thiếu nội dung văn bản để đọc.' });
+    return;
+  }
+
+  if (retry) {
+    geminiCreditsCooldownUntil = 0;
+  }
+
+  if (!audioAi) {
+    res.json({
+      ok: false,
+      code: 'AUTH_ERROR',
+      fallback: 'browser',
+      error: 'Chưa cấu hình GEMINI_API_KEY trên máy chủ để tạo giọng nam Gemini.',
+    });
+    return;
+  }
+
+  if (Date.now() < geminiCreditsCooldownUntil) {
+    res.json({
+      ok: false,
+      code: 'CREDITS_DEPLETED',
+      fallback: 'browser',
+      error: CREDITS_DEPLETED_MSG,
+    });
+    return;
+  }
+
+  const safeText = text
+    .replace(/\*\*/g, '')
+    .replace(/[`#]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 600);
+
+  const selectedVoice = typeof voice === 'string' && ALLOWED_MALE_VOICES.has(voice) ? voice : 'Charon';
+
+  try {
+    const interaction = await audioAi.interactions.create({
+      model: 'gemini-3.8-flash-lite-tts',
+      input: [
+        {
+          type: 'text',
+          text: safeText,
+          annotations: [
+            {
+              type: 'speech_metadata',
+              style: 'Warm, calm, encouraging Vietnamese male chess coach in his 30s speaking clearly and naturally',
+            },
+          ],
+        },
+      ],
+      response_format: { type: 'audio' },
+      generation_config: {
+        speech_config: [
+          {
+            language: 'vi-VN',
+            voice: selectedVoice,
+          },
+        ],
+      },
+      store: false,
+    });
+
+    const audio = interaction.output_audio;
+    if (!audio?.data) {
+      res.status(502).json({ ok: false, code: 'UPSTREAM_ERROR', error: 'Không nhận được dữ liệu âm thanh từ dịch vụ giọng nói.' });
+      return;
+    }
+
+    res.json({
+      ok: true,
+      audioBase64: audio.data,
+      mimeType: audio.mime_type || 'audio/wav',
+      voice: selectedVoice,
+    });
+  } catch (err) {
+    const mapped = extractApiErrorStatus(err);
+    if (mapped.code === 'CREDITS_DEPLETED') {
+      recordGeminiCreditsDepleted();
+      res.json({
+        ok: false,
+        code: mapped.code,
+        fallback: 'browser',
+        error: mapped.message,
+      });
+      return;
+    }
+    console.warn('Coach Trung TTS error:', err instanceof Error ? err.message : String(err));
+    res.status(mapped.status).json({ ok: false, code: mapped.code, error: mapped.message });
   }
 });
 

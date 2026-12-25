@@ -5,6 +5,7 @@ import { OpeningIntro } from './components/OpeningIntro';
 import { AppProvider } from './context/AppContext';
 import { AnalysisPage } from './pages/AnalysisPage';
 import { AuthPage } from './pages/AuthPage';
+import { CoachTrungPage } from './pages/CoachTrungPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { HistoryPage } from './pages/HistoryPage';
 import { LeaderboardPage } from './pages/LeaderboardPage';
@@ -20,7 +21,7 @@ export default function App() {
     <ErrorBoundary>
       <AppProvider>
         <OpeningIntro />
-        <BrowserRouter>
+        <BrowserRouter basename={import.meta.env.BASE_URL}>
           <Routes>
             <Route path="/login" element={<AuthPage mode="login" />} />
             <Route path="/register" element={<AuthPage mode="register" />} />
@@ -30,6 +31,7 @@ export default function App() {
               <Route path="/play/ai" element={<PlayAIPage />} />
               <Route path="/play/online" element={<PlayOnlinePage />} />
               <Route path="/play/local" element={<PlayLocalPage />} />
+              <Route path="/coach-trung" element={<CoachTrungPage />} />
               <Route path="/leaderboard" element={<LeaderboardPage />} />
               <Route path="/history" element={<HistoryPage />} />
               <Route path="/analysis" element={<AnalysisPage />} />

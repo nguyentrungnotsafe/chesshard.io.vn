@@ -1,0 +1,156 @@
+import type { BoardArrow } from '../components/Chessboard';
+import type { EngineScore, PieceColor } from '../types/chess';
+
+export type MaleVoiceId = 'Charon' | 'Fenrir' | 'Puck';
+export type TrungMode = 'play' | 'lesson' | 'analyze';
+export type TrungArrowRole = 'best' | 'threat' | 'plan' | 'blunder';
+
+export interface TrungArrow {
+  from: string;
+  to: string;
+  role: TrungArrowRole;
+}
+
+export class TrungApiError extends Error {
+  public readonly code: string;
+  constructor(message: string, code = 'UPSTREAM_ERROR') {
+    super(message);
+    this.name = 'TrungApiError';
+    this.code = code;
+  }
+}
+
+export interface TrungChatResponse {
+  reply: string;
+  arrows: TrungArrow[];
+  source: 'gemini';
+}
+
+export interface TrungTtsResponse {
+  audioBase64: string;
+  mimeType: string;
+  voice: MaleVoiceId;
+}
+
+export const ARROW_ROLE_COLORS: Record<TrungArrowRole, string> = {
+  best: '#34D399',
+  plan: '#4092FF',
+  threat: '#E0B354',
+  blunder: '#F06A6A',
+};
+
+export function toBoardArrows(arrows: TrungArrow[] | undefined): BoardArrow[] {
+  if (!arrows || arrows.length === 0) return [];
+  return arrows.map((a) => ({
+    from: a.from,
+    to: a.to,
+    color: ARROW_ROLE_COLORS[a.role] ?? '#4092FF',
+  }));
+}
+
+export interface TrungHealthStatus {
+  coachTrungAvailable: boolean;
+  coachTtsAvailable: boolean;
+  geminiCreditsDepleted: boolean;
+}
+
+export async function fetchTrungHealth(): Promise<TrungHealthStatus | null> {
+  try {
+    const res = await fetch('/api/health');
+    if (!res.ok) return null;
+    const data = (await res.json()) as Partial<TrungHealthStatus>;
+    return {
+      coachTrungAvailable: Boolean(data.coachTrungAvailable),
+      coachTtsAvailable: Boolean(data.coachTtsAvailable),
+      geminiCreditsDepleted: Boolean(data.geminiCreditsDepleted),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function requestTrungChat(payload: {
+  mode: TrungMode;
+  fen: string;
+  userMessage?: string;
+  retry?: boolean;
+  lastMove?: { san: string; uci: string; color: PieceColor; moveNumber: number };
+  evalScore?: EngineScore;
+  bestMove?: { san: string; uci: string };
+  pv?: string[];
+  cpLoss?: number;
+  classification?: string;
+  lessonContext?: { title: string; goal: string; stepInstruction: string };
+  history?: Array<{ role: 'user' | 'coach'; text: string }>;
+}): Promise<TrungChatResponse> {
+  const res = await fetch('/api/coach/trung/chat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+
+  const data = (await res.json().catch(() => ({}))) as Partial<TrungChatResponse> & {
+    ok?: boolean;
+    code?: string;
+    error?: string;
+  };
+  if (!res.ok || data.ok === false) {
+    throw new TrungApiError(
+      data.error || 'Không thể kết nối tới HLV Trung lúc này.',
+      data.code || (res.status === 402 ? 'CREDITS_DEPLETED' : 'UPSTREAM_ERROR'),
+    );
+  }
+  if (!data.reply) {
+    throw new TrungApiError('Phản hồi từ HLV Trung trống.');
+  }
+  return {
+    reply: data.reply,
+    arrows: Array.isArray(data.arrows) ? data.arrows : [],
+    source: 'gemini',
+  };
+}
+
+export async function requestTrungTts(
+  payload: { text: string; voice?: MaleVoiceId; retry?: boolean },
+  signal?: AbortSignal,
+): Promise<TrungTtsResponse> {
+  const res = await fetch('/api/coach/trung/tts', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+    signal,
+  });
+
+  const data = (await res.json().catch(() => ({}))) as Partial<TrungTtsResponse> & {
+    ok?: boolean;
+    code?: string;
+    error?: string;
+  };
+  if (!res.ok || data.ok === false) {
+    throw new TrungApiError(
+      data.error || 'Không thể tạo giọng nam cho HLV Trung.',
+      data.code || (res.status === 402 ? 'CREDITS_DEPLETED' : 'UPSTREAM_ERROR'),
+    );
+  }
+  if (!data.audioBase64) {
+    throw new TrungApiError('Không nhận được dữ liệu âm thanh từ máy chủ.');
+  }
+  return {
+    audioBase64: data.audioBase64,
+    mimeType: data.mimeType || 'audio/wav',
+    voice: (data.voice as MaleVoiceId) || 'Charon',
+  };
+}
+
+export function uciToSanSafe(fen: string, uci: string, ChessCtor: typeof import('chess.js').Chess): string {
+  try {
+    const chess = new ChessCtor(fen);
+    const from = uci.slice(0, 2);
+    const to = uci.slice(2, 4);
+    const promotion = uci.length > 4 ? uci[4] : undefined;
+    const mv = chess.move({ from, to, promotion });
+    return mv ? mv.san : uci;
+  } catch {
+    return uci;
+  }
+}
