@@ -416,6 +416,10 @@ export const AnalysisPage: React.FC = () => {
           openingName: activeMove.openingName,
         }),
       });
+      const ct = res.headers.get('content-type') || '';
+      if (!res.ok || !ct.toLowerCase().includes('application/json')) {
+        throw new Error('STATIC_HOST');
+      }
       const data = await res.json();
       if (data.explanation) {
         setAiCoachOverrides((prev) => ({
@@ -424,7 +428,25 @@ export const AnalysisPage: React.FC = () => {
         }));
       }
     } catch {
-      showToast('Không thể kết nối ChessHard AI Coach lúc này.', 'error');
+      const localText = generateRuleBasedVietnameseExplanation({
+        moveNumber: activeMove.moveNumber,
+        color: activeMove.color,
+        san: activeMove.san,
+        uci: activeMove.uci,
+        bestMoveSan: activeMove.bestMoveSan,
+        bestMoveUci: activeMove.bestMoveUci,
+        fenBefore: activeMove.fenBefore,
+        fenAfter: activeMove.fenAfter,
+        evalBefore: activeMove.evalBefore,
+        evalAfter: activeMove.evalAfter,
+        cpLoss: activeMove.cpLoss,
+        classification: activeMove.classification,
+        openingName: activeMove.openingName,
+      });
+      setAiCoachOverrides((prev) => ({
+        ...prev,
+        [activeMove.ply]: { text: localText, source: 'rule' },
+      }));
     } finally {
       setAiCoachLoading(false);
     }

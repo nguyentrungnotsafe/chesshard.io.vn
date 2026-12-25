@@ -328,7 +328,9 @@ export function useTrungVoice(): TrungVoiceState {
 
         if (
           err instanceof TrungApiError &&
-          (err.code === 'CREDITS_DEPLETED' || err.code === 'AUTH_ERROR')
+          (err.code === 'CREDITS_DEPLETED' ||
+            err.code === 'AUTH_ERROR' ||
+            err.code === 'STATIC_HOST')
         ) {
           geminiUnavailableRef.current = true;
           setGeminiUnavailable(true);

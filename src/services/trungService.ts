@@ -52,20 +52,47 @@ export interface TrungHealthStatus {
   coachTrungAvailable: boolean;
   coachTtsAvailable: boolean;
   geminiCreditsDepleted: boolean;
+  staticHost?: boolean;
 }
 
-export async function fetchTrungHealth(): Promise<TrungHealthStatus | null> {
+function isJsonResponse(res: Response): boolean {
+  const ct = res.headers.get('content-type') || '';
+  return ct.toLowerCase().includes('application/json');
+}
+
+export async function fetchTrungHealth(): Promise<TrungHealthStatus> {
   try {
     const res = await fetch('/api/health');
-    if (!res.ok) return null;
-    const data = (await res.json()) as Partial<TrungHealthStatus>;
+    if (!res.ok || !isJsonResponse(res)) {
+      return {
+        coachTrungAvailable: false,
+        coachTtsAvailable: false,
+        geminiCreditsDepleted: false,
+        staticHost: true,
+      };
+    }
+    const data = (await res.json()) as Partial<TrungHealthStatus> & { service?: string };
+    if (data.service !== 'chesshard-server') {
+      return {
+        coachTrungAvailable: false,
+        coachTtsAvailable: false,
+        geminiCreditsDepleted: false,
+        staticHost: true,
+      };
+    }
     return {
       coachTrungAvailable: Boolean(data.coachTrungAvailable),
       coachTtsAvailable: Boolean(data.coachTtsAvailable),
       geminiCreditsDepleted: Boolean(data.geminiCreditsDepleted),
+      staticHost: false,
     };
   } catch {
-    return null;
+    return {
+      coachTrungAvailable: false,
+      coachTtsAvailable: false,
+      geminiCreditsDepleted: false,
+      staticHost: true,
+    };
   }
 }
 
@@ -83,11 +110,20 @@ export async function requestTrungChat(payload: {
   lessonContext?: { title: string; goal: string; stepInstruction: string };
   history?: Array<{ role: 'user' | 'coach'; text: string }>;
 }): Promise<TrungChatResponse> {
-  const res = await fetch('/api/coach/trung/chat', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  });
+  let res: Response;
+  try {
+    res = await fetch('/api/coach/trung/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+  } catch {
+    throw new TrungApiError('Chế độ web tĩnh — đang dùng Stockfish 19 cục bộ.', 'STATIC_HOST');
+  }
+
+  if (res.status === 404 || res.status === 405 || !isJsonResponse(res)) {
+    throw new TrungApiError('Chế độ web tĩnh — đang dùng Stockfish 19 cục bộ.', 'STATIC_HOST');
+  }
 
   const data = (await res.json().catch(() => ({}))) as Partial<TrungChatResponse> & {
     ok?: boolean;
@@ -114,12 +150,22 @@ export async function requestTrungTts(
   payload: { text: string; voice?: MaleVoiceId; retry?: boolean },
   signal?: AbortSignal,
 ): Promise<TrungTtsResponse> {
-  const res = await fetch('/api/coach/trung/tts', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-    signal,
-  });
+  let res: Response;
+  try {
+    res = await fetch('/api/coach/trung/tts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal,
+    });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') throw err;
+    throw new TrungApiError('Chế độ web tĩnh — đang dùng giọng trình duyệt.', 'STATIC_HOST');
+  }
+
+  if (res.status === 404 || res.status === 405 || !isJsonResponse(res)) {
+    throw new TrungApiError('Chế độ web tĩnh — đang dùng giọng trình duyệt.', 'STATIC_HOST');
+  }
 
   const data = (await res.json().catch(() => ({}))) as Partial<TrungTtsResponse> & {
     ok?: boolean;

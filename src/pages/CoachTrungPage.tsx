@@ -179,14 +179,14 @@ export const CoachTrungPage: React.FC = () => {
     engineRef.current = new StockfishWorkerEngine();
 
     void fetchTrungHealth().then((health) => {
-      if (isUnmountedRef.current || !health) return;
-      if (health.geminiCreditsDepleted || !health.coachTrungAvailable) {
+      if (isUnmountedRef.current) return;
+      if (health.staticHost || health.geminiCreditsDepleted || !health.coachTrungAvailable) {
         geminiChatUnavailableRef.current = true;
         setGeminiChatUnavailable(true);
         voice.markGeminiUnavailable(
           health.geminiCreditsDepleted
-            ? 'Tín dụng Gemini API đã hết (402). Đang dùng Stockfish 19 cục bộ — bạn có thể nạp thêm tại AI Studio Billing hoặc Settings > Secrets.'
-            : 'Chưa cấu hình GEMINI_API_KEY trên máy chủ. Đang dùng Stockfish 19 cục bộ.',
+            ? 'Tín dụng Gemini API đã hết (402). Đang dùng Stockfish 19 cục bộ.'
+            : 'Đang chạy chế độ HLV Trung cục bộ (Stockfish 19).',
         );
       }
     });
@@ -299,13 +299,32 @@ export const CoachTrungPage: React.FC = () => {
     }) => {
       setChatError(null);
 
-      // If Gemini chat is already known unavailable (402 / missing key), answer honestly with Stockfish 19 right away.
+      // If Gemini chat is unavailable (static GitHub Pages host / 402 / missing key), answer warmly with Stockfish 19 right away.
       if (geminiChatUnavailableRef.current || voice.geminiUnavailable) {
-        const localText =
-          params.fallbackText ||
-          (params.bestMove
-            ? `Theo Stockfish 19 cục bộ, đánh giá hiện tại là ${formatScore(params.evalScore ?? { type: 'cp', value: 0 })}. Nước đáng cân nhắc nhất là ${params.bestMove.san}.`
-            : `Đánh giá thế cờ hiện tại từ Stockfish 19 cục bộ: ${formatScore(params.evalScore ?? { type: 'cp', value: 0 })}.`);
+        const evalStr = formatScore(params.evalScore ?? { type: 'cp', value: 0 });
+        const q = (params.userMessage || '').toLowerCase();
+        let localText = params.fallbackText;
+        if (q.includes('ổn không') || q.includes('tốt không')) {
+          localText = params.bestMove
+            ? `Đánh giá thế cờ hiện tại là ${evalStr}. Bạn đang giữ thế khá ổn; nếu muốn tối ưu thêm, anh gợi ý cân nhắc nước ${params.bestMove.san} nhé.`
+            : `Đánh giá hiện tại theo Stockfish 19 là ${evalStr}. Cứ bình tĩnh kiểm soát trung tâm và bảo vệ Vua an toàn nhé.`;
+        } else if (q.includes('đi đâu') || q.includes('tốt nhất')) {
+          localText = params.bestMove
+            ? `Anh khuyên bạn xem xét nước ${params.bestMove.san} (mũi tên xanh lá trên bàn cờ). Stockfish 19 chấm thế cờ hiện tại khoảng ${evalStr}.`
+            : `Thế cờ đang ở mức ${evalStr}. Bạn ưu tiên phát triển quân nhẹ và nhập thành sớm nhé.`;
+        } else if (q.includes('dọa gì') || q.includes('nguy hiểm')) {
+          localText = params.bestMove
+            ? `Để phòng thủ chủ động ở thế cờ ${evalStr}, phương án chắc chắn nhất Stockfish gợi ý là ${params.bestMove.san}.`
+            : `Hiện đánh giá là ${evalStr}. Bạn kiểm tra xem có quân nào chưa được bảo vệ trước khi tấn công nhé.`;
+        } else if (q.includes('kế hoạch') || q.includes('tiếp theo')) {
+          localText = params.bestMove
+            ? `Kế hoạch hợp lý lúc này là hướng tới nước ${params.bestMove.san} (điểm thế cờ ${evalStr}), sau đó kết nối các quân nặng ở trung tâm.`
+            : `Ở thế cờ ${evalStr}, bạn cứ giữ vững cấu trúc tốt, đưa Xe vào cột mở và phối hợp các quân nhẹ.`;
+        } else if (!localText) {
+          localText = params.bestMove
+            ? `Theo Stockfish 19 cục bộ, đánh giá hiện tại là ${evalStr}. Nước đáng cân nhắc nhất là ${params.bestMove.san}.`
+            : `Đánh giá thế cờ hiện tại từ Stockfish 19 cục bộ: ${evalStr}.`;
+        }
         if (params.targetMode === 'analyze') {
           pushAnalyzeCoachMessage({ text: localText, source: 'stockfish_local', arrows: params.fallbackArrows }, true);
         } else {
@@ -341,12 +360,14 @@ export const CoachTrungPage: React.FC = () => {
         }
       } catch (err) {
         if (isUnmountedRef.current) return;
-        const isBillingOrAuth =
+        const isFallbackCode =
           err instanceof TrungApiError &&
-          (err.code === 'CREDITS_DEPLETED' || err.code === 'AUTH_ERROR');
+          (err.code === 'CREDITS_DEPLETED' ||
+            err.code === 'AUTH_ERROR' ||
+            err.code === 'STATIC_HOST');
         const msg = err instanceof Error ? err.message : 'Không thể kết nối tới HLV Trung lúc này.';
 
-        if (isBillingOrAuth) {
+        if (isFallbackCode) {
           geminiChatUnavailableRef.current = true;
           setGeminiChatUnavailable(true);
           voice.markGeminiUnavailable(msg);
@@ -364,12 +385,12 @@ export const CoachTrungPage: React.FC = () => {
           if (params.targetMode === 'analyze') {
             pushAnalyzeCoachMessage(
               { text: localText, source: 'stockfish_local', arrows: params.fallbackArrows },
-              isBillingOrAuth,
+              isFallbackCode,
             );
           } else {
             pushPlayCoachMessage(
               { text: localText, source: 'stockfish_local', arrows: params.fallbackArrows },
-              isBillingOrAuth,
+              isFallbackCode,
             );
           }
         }
