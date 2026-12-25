@@ -29,23 +29,28 @@ jobs:
       - name: Install dependencies
         run: |
           if [ -f package-lock.json ]; then
-            npm ci
+            npm ci --legacy-peer-deps --no-audit --no-fund
           else
-            npm install --no-audit --no-fund
+            npm install --legacy-peer-deps --no-audit --no-fund
           fi
+
+      - name: Setup Pages
+        id: pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
 
       - name: Compute GitHub Pages base path
         id: base_path
         run: |
-          REPO_NAME="${{ github.event.repository.name }}"
-          if [[ "$REPO_NAME" == *.github.io ]]; then
+          CFG_BASE="${{ steps.pages.outputs.base_path }}"
+          if [ -z "$CFG_BASE" ] || [ "$CFG_BASE" = "/" ]; then
             echo "value=/" >> "$GITHUB_OUTPUT"
           else
-            echo "value=/${REPO_NAME}/" >> "$GITHUB_OUTPUT"
+            CFG_BASE="${CFG_BASE%/}/"
+            echo "value=${CFG_BASE}" >> "$GITHUB_OUTPUT"
           fi
-
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
+          echo "Using VITE_BASE_PATH=$(grep '^value=' "$GITHUB_OUTPUT" | cut -d= -f2-)"
 
       - name: Build web app
         env:
