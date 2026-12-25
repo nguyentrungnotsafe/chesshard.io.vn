@@ -1,0 +1,295 @@
+{
+  "entities": {
+    "PrivateUser": {
+      "title": "PrivateUser",
+      "description": "Private user account metadata including email (strictly isolated to owner).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 254 },
+        "username": { "type": "string", "minLength": 3, "maxLength": 24, "pattern": "^[a-zA-Z0-9_]+$" },
+        "normalizedUsername": { "type": "string", "minLength": 3, "maxLength": 24, "pattern": "^[a-z0-9_]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "country": { "type": "string", "maxLength": 8 },
+        "emailVerified": { "type": "boolean" },
+        "isPublic": { "type": "boolean" },
+        "createdAt": { "type": "object" },
+        "updatedAt": { "type": "object" }
+      },
+      "required": ["uid", "username", "normalizedUsername", "displayName", "isPublic", "createdAt", "updatedAt"]
+    },
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Public chess profile with NO private email/PII. Competitive ELO fields are locked to initial 1200 on client create and immutable from client updates.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "username": { "type": "string", "minLength": 3, "maxLength": 24, "pattern": "^[a-zA-Z0-9_]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "country": { "type": "string", "maxLength": 8 },
+        "rating": { "type": "number" },
+        "highestRating": { "type": "number" },
+        "bullet": { "type": "object" },
+        "blitz": { "type": "object" },
+        "rapid": { "type": "object" },
+        "totalGames": { "type": "number" },
+        "rankedGames": { "type": "number" },
+        "wins": { "type": "number" },
+        "draws": { "type": "number" },
+        "losses": { "type": "number" },
+        "currentStreak": { "type": "number" },
+        "bestStreak": { "type": "number" },
+        "strongestAiDefeated": { "type": "number" },
+        "isPublic": { "type": "boolean" },
+        "createdAt": { "type": "object" },
+        "updatedAt": { "type": "object" }
+      },
+      "required": [
+        "uid",
+        "username",
+        "displayName",
+        "rating",
+        "highestRating",
+        "totalGames",
+        "rankedGames",
+        "wins",
+        "draws",
+        "losses",
+        "strongestAiDefeated",
+        "isPublic",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UsernameClaim": {
+      "title": "UsernameClaim",
+      "description": "Unique case-insensitive username reservation record without PII.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "username": { "type": "string", "minLength": 3, "maxLength": 24, "pattern": "^[a-zA-Z0-9_]+$" },
+        "createdAt": { "type": "object" }
+      },
+      "required": ["uid", "username", "createdAt"]
+    },
+    "SavedGame": {
+      "title": "SavedGame",
+      "description": "Saved chess game record owned by a registered user.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "mode": { "type": "string", "enum": ["ai", "online_ranked", "online_casual", "local", "analysis"] },
+        "ranked": { "type": "boolean" },
+        "category": { "type": "string", "enum": ["bullet", "blitz", "rapid", "classical", "unlimited", "custom"] },
+        "timeControlLabel": { "type": "string", "maxLength": 32 },
+        "initialSeconds": { "type": "number" },
+        "incrementSeconds": { "type": "number" },
+        "whiteId": { "type": "string", "maxLength": 128 },
+        "whiteName": { "type": "string", "maxLength": 64 },
+        "blackId": { "type": "string", "maxLength": 128 },
+        "blackName": { "type": "string", "maxLength": 64 },
+        "userColor": { "type": "string", "enum": ["w", "b"] },
+        "aiLevel": { "type": "number" },
+        "aiLabel": { "type": "string", "maxLength": 64 },
+        "result": { "type": "string", "enum": ["white_win", "black_win", "draw", "aborted", "ongoing"] },
+        "terminationReason": { "type": "string", "maxLength": 40 },
+        "initialFen": { "type": "string", "maxLength": 120 },
+        "finalFen": { "type": "string", "maxLength": 120 },
+        "pgn": { "type": "string", "maxLength": 30000 },
+        "moveCount": { "type": "number" },
+        "durationSeconds": { "type": "number" },
+        "ratingBefore": { "type": "number" },
+        "ratingAfter": { "type": "number" },
+        "ratingChange": { "type": "number" },
+        "whiteAccuracy": { "type": "number" },
+        "blackAccuracy": { "type": "number" },
+        "hasAnalysis": { "type": "boolean" },
+        "createdAt": { "type": "object" }
+      },
+      "required": [
+        "ownerId",
+        "mode",
+        "ranked",
+        "category",
+        "timeControlLabel",
+        "whiteId",
+        "whiteName",
+        "blackId",
+        "blackName",
+        "userColor",
+        "result",
+        "terminationReason",
+        "initialFen",
+        "finalFen",
+        "pgn",
+        "moveCount",
+        "durationSeconds",
+        "hasAnalysis",
+        "createdAt"
+      ]
+    },
+    "Analysis": {
+      "title": "Analysis",
+      "description": "Completed Stockfish post-game analysis owned by the requesting player.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "gameId": { "type": "string", "maxLength": 128 },
+        "pgn": { "type": "string", "maxLength": 30000 },
+        "whiteAccuracy": { "type": "number" },
+        "blackAccuracy": { "type": "number" },
+        "whiteAcpl": { "type": "number" },
+        "blackAcpl": { "type": "number" },
+        "engineName": { "type": "string", "maxLength": 100 },
+        "depthUsed": { "type": "number" },
+        "moveCount": { "type": "number" },
+        "analyzedAt": { "type": "object" }
+      },
+      "required": ["ownerId", "pgn", "whiteAccuracy", "blackAccuracy", "engineName", "depthUsed", "analyzedAt"]
+    },
+    "OnlineRoom": {
+      "title": "OnlineRoom",
+      "description": "Real-time multiplayer chess room synchronized between host and guest.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 4, "maxLength": 12, "pattern": "^[A-Z0-9]+$" },
+        "hostId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "hostName": { "type": "string", "maxLength": 64 },
+        "hostRating": { "type": "number" },
+        "guestId": { "type": "string", "maxLength": 128 },
+        "guestName": { "type": "string", "maxLength": 64 },
+        "guestRating": { "type": "number" },
+        "whiteId": { "type": "string", "maxLength": 128 },
+        "blackId": { "type": "string", "maxLength": 128 },
+        "ranked": { "type": "boolean" },
+        "category": { "type": "string", "enum": ["bullet", "blitz", "rapid", "classical", "unlimited", "custom"] },
+        "timeControlId": { "type": "string", "maxLength": 32 },
+        "timeControlLabel": { "type": "string", "maxLength": 32 },
+        "initialSeconds": { "type": "number" },
+        "incrementSeconds": { "type": "number" },
+        "status": { "type": "string", "enum": ["waiting", "active", "finished", "aborted"] },
+        "fen": { "type": "string", "maxLength": 120 },
+        "pgn": { "type": "string", "maxLength": 30000 },
+        "turn": { "type": "string", "enum": ["w", "b"] },
+        "whiteTimeMs": { "type": "number" },
+        "blackTimeMs": { "type": "number" },
+        "result": { "type": "string", "enum": ["white_win", "black_win", "draw", "aborted", "ongoing"] },
+        "createdAt": { "type": "object" },
+        "updatedAt": { "type": "object" }
+      },
+      "required": ["code", "hostId", "hostName", "hostRating", "whiteId", "ranked", "category", "status", "fen", "turn", "result", "createdAt", "updatedAt"]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Server-maintained global leaderboard entry (read-only for clients).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "username": { "type": "string", "maxLength": 24 },
+        "displayName": { "type": "string", "maxLength": 60 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "country": { "type": "string", "maxLength": 8 },
+        "rating": { "type": "number" },
+        "rankedGames": { "type": "number" },
+        "wins": { "type": "number" },
+        "draws": { "type": "number" },
+        "losses": { "type": "number" },
+        "updatedAt": { "type": "object" }
+      },
+      "required": ["uid", "username", "rating", "rankedGames", "wins", "draws", "losses"]
+    },
+    "MatchmakingEntry": {
+      "title": "MatchmakingEntry",
+      "description": "Matchmaking queue ticket keyed by authenticated user UID to prevent duplicates.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "username": { "type": "string", "maxLength": 24 },
+        "rating": { "type": "number" },
+        "ranked": { "type": "boolean" },
+        "category": { "type": "string", "enum": ["bullet", "blitz", "rapid", "classical"] },
+        "timeControlId": { "type": "string", "maxLength": 32 },
+        "timeControlLabel": { "type": "string", "maxLength": 32 },
+        "initialSeconds": { "type": "number" },
+        "incrementSeconds": { "type": "number" },
+        "status": { "type": "string", "enum": ["searching", "matched"] },
+        "createdAt": { "type": "object" }
+      },
+      "required": ["uid", "username", "rating", "ranked", "category", "timeControlId", "status", "createdAt"]
+    },
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "User appearance, gameplay, and language preferences.",
+      "type": "object",
+      "properties": {
+        "theme": { "type": "string", "enum": ["dark", "amoled"] },
+        "boardTheme": { "type": "string", "enum": ["chesshard", "midnight", "obsidian", "arctic", "slate"] },
+        "pieceStyle": { "type": "string", "enum": ["neo", "classic"] },
+        "animationSpeed": { "type": "string", "enum": ["fast", "normal", "none"] },
+        "showCoordinates": { "type": "boolean" },
+        "showLegalMoves": { "type": "boolean" },
+        "highlightLastMove": { "type": "boolean" },
+        "soundEnabled": { "type": "boolean" },
+        "autoQueen": { "type": "boolean" },
+        "confirmResign": { "type": "boolean" },
+        "confirmDraw": { "type": "boolean" },
+        "premoveEnabled": { "type": "boolean" },
+        "defaultOrientation": { "type": "string", "enum": ["w", "b"] },
+        "language": { "type": "string", "enum": ["vi", "en"] },
+        "isPublicProfile": { "type": "boolean" }
+      }
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "PrivateUser" },
+      "description": "Private user documents (strictly owner read/write)."
+    },
+    "/users/{userId}/settings/preferences": {
+      "schema": { "$ref": "UserSettings" },
+      "description": "User preference settings document."
+    },
+    "/users/{userId}/achievements/{achievementId}": {
+      "schema": { "$ref": "PublicProfile" },
+      "description": "Unlocked achievements (server-verified competitive milestones)."
+    },
+    "/users/{userId}/ratingHistory/{entryId}": {
+      "schema": { "$ref": "LeaderboardEntry" },
+      "description": "Competitive ELO rating history points (server-managed)."
+    },
+    "/publicProfiles/{userId}": {
+      "schema": { "$ref": "PublicProfile" },
+      "description": "Public chess profile without PII."
+    },
+    "/usernames/{normalizedUsername}": {
+      "schema": { "$ref": "UsernameClaim" },
+      "description": "Unique lowercase username claim map."
+    },
+    "/games/{gameId}": {
+      "schema": { "$ref": "SavedGame" },
+      "description": "Completed chess games saved automatically."
+    },
+    "/games/{gameId}/moves/{moveId}": {
+      "schema": { "$ref": "SavedGame" },
+      "description": "Detailed per-move subcollection for large game histories."
+    },
+    "/analyses/{analysisId}": {
+      "schema": { "$ref": "Analysis" },
+      "description": "Saved post-game Stockfish analyses."
+    },
+    "/leaderboards/{category}/players/{userId}": {
+      "schema": { "$ref": "LeaderboardEntry" },
+      "description": "Top competitive leaderboard entries managed exclusively by trusted backend."
+    },
+    "/rooms/{roomId}": {
+      "schema": { "$ref": "OnlineRoom" },
+      "description": "Real-time multiplayer chess rooms."
+    },
+    "/matchmaking/{entryId}": {
+      "schema": { "$ref": "MatchmakingEntry" },
+      "description": "Online matchmaking queue tickets."
+    }
+  }
+}

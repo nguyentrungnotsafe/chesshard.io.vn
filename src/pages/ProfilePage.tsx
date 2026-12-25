@@ -1,0 +1,574 @@
+import React, { useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import {
+  Award,
+  CheckCircle2,
+  Crown,
+  Flame,
+  Lock,
+  MailWarning,
+  Save,
+  Shield,
+  Star,
+  Target,
+  Trash2,
+  Trophy,
+  User,
+  Zap,
+} from 'lucide-react';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import { useApp } from '../context/AppContext';
+import type { AchievementDef, RatingHistoryPoint } from '../types/chess';
+import { ACHIEVEMENTS } from '../utils/constants';
+import { fetchRatingHistory } from '../services/database';
+
+type RangeFilter = '7d' | '30d' | '90d' | 'all';
+
+function AchievementIcon({ icon, unlocked }: { icon: AchievementDef['icon']; unlocked: boolean }) {
+  const cls = `w-5 h-5 ${unlocked ? 'text-[#00B7FF]' : 'text-[#475569]'}`;
+  switch (icon) {
+    case 'trophy':
+      return <Trophy className={cls} />;
+    case 'flame':
+      return <Flame className={cls} />;
+    case 'crown':
+      return <Crown className={cls} />;
+    case 'shield':
+      return <Shield className={cls} />;
+    case 'zap':
+      return <Zap className={cls} />;
+    case 'target':
+      return <Target className={cls} />;
+    case 'award':
+      return <Award className={cls} />;
+    default:
+      return <Star className={cls} />;
+  }
+}
+
+export const ProfilePage: React.FC = () => {
+  const { firebaseUser, profile, games, updateUserProfile, deleteCurrentAccount, showToast } = useApp();
+  const navigate = useNavigate();
+
+  const [displayName, setDisplayName] = useState(profile?.displayName ?? '');
+  const [country, setCountry] = useState(profile?.country ?? 'VN');
+  const [photoURL, setPhotoURL] = useState(profile?.photoURL ?? '');
+  const [isPublic, setIsPublic] = useState(profile?.isPublic ?? true);
+  const [saving, setSaving] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [range, setRange] = useState<RangeFilter>('all');
+  const [ratingHistory, setRatingHistory] = useState<RatingHistoryPoint[]>([]);
+
+  React.useEffect(() => {
+    if (profile) {
+      setDisplayName(profile.displayName);
+      setCountry(profile.country);
+      setPhotoURL(profile.photoURL);
+      setIsPublic(profile.isPublic);
+      fetchRatingHistory(profile.uid).then(setRatingHistory).catch(() => {});
+    }
+  }, [profile]);
+
+  const filteredGames = useMemo(() => {
+    if (range === 'all') return games;
+    const days = range === '7d' ? 7 : range === '30d' ? 30 : 90;
+    const cutoff = Date.now() - days * 86400 * 1000;
+    return games.filter((g) => g.createdAt >= cutoff);
+  }, [games, range]);
+
+  const stats = useMemo(() => {
+    let wins = 0;
+    let draws = 0;
+    let losses = 0;
+    let whiteWins = 0;
+    let whiteGames = 0;
+    let blackWins = 0;
+    let blackGames = 0;
+    const byCategory: Record<string, { label: string; wins: number; draws: number; losses: number }> = {
+      bullet: { label: 'Bullet', wins: 0, draws: 0, losses: 0 },
+      blitz: { label: 'Blitz', wins: 0, draws: 0, losses: 0 },
+      rapid: { label: 'Rapid', wins: 0, draws: 0, losses: 0 },
+      classical: { label: 'Classical', wins: 0, draws: 0, losses: 0 },
+    };
+
+    for (const g of filteredGames) {
+      const won =
+        (g.userColor === 'w' && g.result === 'white_win') ||
+        (g.userColor === 'b' && g.result === 'black_win');
+      const drew = g.result === 'draw';
+      if (won) wins += 1;
+      else if (drew) draws += 1;
+      else losses += 1;
+
+      if (g.userColor === 'w') {
+        whiteGames += 1;
+        if (won) whiteWins += 1;
+      } else {
+        blackGames += 1;
+        if (won) blackWins += 1;
+      }
+
+      if (byCategory[g.category]) {
+        if (won) byCategory[g.category].wins += 1;
+        else if (drew) byCategory[g.category].draws += 1;
+        else byCategory[g.category].losses += 1;
+      }
+    }
+
+    const total = filteredGames.length;
+    const winRate = total > 0 ? Math.round((wins / total) * 100) : 0;
+    return {
+      total,
+      wins,
+      draws,
+      losses,
+      winRate,
+      whiteWinRate: whiteGames > 0 ? Math.round((whiteWins / whiteGames) * 100) : 0,
+      blackWinRate: blackGames > 0 ? Math.round((blackWins / blackGames) * 100) : 0,
+      whiteGames,
+      blackGames,
+      categoryChart: Object.values(byCategory),
+    };
+  }, [filteredGames]);
+
+  const achievementProgress = useMemo(() => {
+    const totalWins = Math.max(
+      profile?.wins ?? 0,
+      games.filter(
+        (g) =>
+          (g.userColor === 'w' && g.result === 'white_win') ||
+          (g.userColor === 'b' && g.result === 'black_win'),
+      ).length,
+    );
+    const bestStreak = profile?.bestStreak ?? 0;
+    const highestElo = profile?.highestRating ?? profile?.rating ?? 1200;
+    const strongestAi = Math.max(
+      profile?.strongestAiDefeated ?? 0,
+      ...games
+        .filter(
+          (g) =>
+            g.mode === 'ai' &&
+            g.aiLevel &&
+            ((g.userColor === 'w' && g.result === 'white_win') ||
+              (g.userColor === 'b' && g.result === 'black_win')),
+        )
+        .map((g) => g.aiLevel ?? 0),
+    );
+
+    return ACHIEVEMENTS.map((a) => {
+      let current = 0;
+      let unlocked = false;
+      if (a.category === 'games') {
+        current = totalWins;
+        unlocked = totalWins >= a.target;
+      } else if (a.category === 'streak') {
+        current = bestStreak;
+        unlocked = bestStreak >= a.target;
+      } else if (a.category === 'elo') {
+        current = highestElo;
+        unlocked = highestElo >= a.target;
+      } else if (a.category === 'ai') {
+        current = strongestAi;
+        unlocked = strongestAi >= a.target;
+      } else {
+        current = 0;
+        unlocked = false;
+      }
+      const pct = a.category === 'rank' ? 0 : Math.min(100, Math.round((current / a.target) * 100));
+      return { def: a, current, unlocked, pct };
+    });
+  }, [games, profile]);
+
+  const chartRatingData = useMemo(() => {
+    if (ratingHistory.length === 0) return [];
+    const cutoff =
+      range === 'all'
+        ? 0
+        : Date.now() - (range === '7d' ? 7 : range === '30d' ? 30 : 90) * 86400 * 1000;
+    return ratingHistory
+      .filter((pt) => pt.createdAt >= cutoff)
+      .map((pt, i) => ({
+        label: new Date(pt.createdAt).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' }) || `#${i + 1}`,
+        rating: pt.rating,
+      }));
+  }, [range, ratingHistory]);
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!firebaseUser) return;
+    setSaving(true);
+    try {
+      await updateUserProfile({ displayName, country, photoURL, isPublic });
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Không thể lưu hồ sơ.', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    setDeleting(true);
+    try {
+      await deleteCurrentAccount();
+      navigate('/');
+    } catch (err) {
+      showToast(
+        err instanceof Error
+          ? err.message
+          : 'Để xóa tài khoản, vui lòng đăng nhập lại gần đây rồi thử lại.',
+        'error',
+      );
+    } finally {
+      setDeleting(false);
+      setConfirmDelete(false);
+    }
+  };
+
+  if (!firebaseUser || !profile) {
+    return (
+      <div className="max-w-lg mx-auto py-16 text-center space-y-5">
+        <User className="w-8 h-8 text-[#6BB0FF] mx-auto" strokeWidth={1.5} />
+        <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[#F2F0EC]">
+          Hồ sơ kỳ thủ
+        </h1>
+        <p className="text-[14px] text-[#848E9E] leading-relaxed">
+          Đăng nhập để đồng bộ hồ sơ, biên bản thi đấu, thống kê ELO và mở khóa các danh hiệu trên mọi thiết bị.
+        </p>
+        <div className="flex flex-wrap items-center justify-center gap-3 pt-3">
+          <Link
+            to="/login"
+            className="ch-btn-primary rounded-[6px] px-7 py-3 text-[13.5px] font-semibold min-h-[46px] flex items-center"
+          >
+            Đăng nhập
+          </Link>
+          <Link
+            to="/register"
+            className="ch-btn-ghost rounded-[6px] px-7 py-3 text-[13.5px] font-medium min-h-[46px] flex items-center"
+          >
+            Tạo tài khoản
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-6xl mx-auto space-y-6">
+      {/* Header */}
+      <div className="pb-8 border-b border-white/[0.08] flex flex-col sm:flex-row items-start sm:items-end justify-between gap-6">
+        <div className="flex items-center gap-5">
+          {profile.photoURL ? (
+            <img
+              src={profile.photoURL}
+              alt={profile.displayName}
+              className="w-16 h-16 rounded-[6px] object-cover border border-white/[0.12]"
+            />
+          ) : (
+            <div className="w-16 h-16 rounded-[6px] bg-[#0A0E16] border border-[#CBB47E]/40 flex items-center justify-center font-display text-3xl font-semibold text-[#F2F0EC]">
+              {(profile.displayName || profile.username).charAt(0).toUpperCase()}
+            </div>
+          )}
+          <div>
+            <p className="text-[11px] uppercase tracking-[0.22em] text-[#CBB47E]">Hồ sơ kỳ thủ</p>
+            <h1 className="font-display text-4xl font-semibold text-[#F2F0EC] leading-tight mt-0.5">
+              {profile.displayName}
+            </h1>
+            <p className="text-[13px] text-[#7D8696]">
+              @{profile.username} · {profile.country} · Gia nhập{' '}
+              {new Date(profile.createdAt).toLocaleDateString('vi-VN')}
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-8 tabular-nums">
+          <div>
+            <p className="text-[10.5px] uppercase tracking-[0.16em] text-[#6E7786]">ELO hiện tại</p>
+            <p className="font-display text-3xl font-semibold text-[#6BB0FF] mt-1">{profile.rating}</p>
+          </div>
+          <div>
+            <p className="text-[10.5px] uppercase tracking-[0.16em] text-[#6E7786]">Cao nhất</p>
+            <p className="font-display text-3xl font-semibold text-[#F2F0EC] mt-1">
+              {profile.highestRating}
+            </p>
+          </div>
+          <div>
+            <p className="text-[10.5px] uppercase tracking-[0.16em] text-[#6E7786]">AI cao nhất</p>
+            <p className="font-display text-3xl font-semibold text-[#F2F0EC] mt-1">
+              {profile.strongestAiDefeated > 0 ? `Lv.${profile.strongestAiDefeated}` : '—'}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {!firebaseUser.emailVerified && firebaseUser.providerData.some((p) => p.providerId === 'password') && (
+        <div className="rounded-[6px] bg-[#1E1910] border border-[#CBB47E]/35 px-4 py-3 flex items-center gap-3 text-[13px] text-[#E4D1A1]">
+          <MailWarning className="w-4 h-4 shrink-0" />
+          <span>Email của bạn chưa được xác thực. Vui lòng kiểm tra hộp thư đến để xác thực tài khoản.</span>
+        </div>
+      )}
+
+      {/* Time filter + Stats */}
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.08]">
+          <h2 className="font-display text-2xl font-semibold text-[#F2F0EC] pb-3">
+            Thống kê hiệu suất
+          </h2>
+          <div className="flex items-center gap-6 -mb-px">
+            {(
+              [
+                ['7d', '7 ngày'],
+                ['30d', '30 ngày'],
+                ['90d', '90 ngày'],
+                ['all', 'Tất cả'],
+              ] as [RangeFilter, string][]
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setRange(id)}
+                className={`pb-3 text-[13px] font-medium border-b-2 transition-colors whitespace-nowrap ${
+                  range === id
+                    ? 'border-[#4092FF] text-[#F2F0EC]'
+                    : 'border-transparent text-[#7D8696] hover:text-[#D8DCE3]'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="ch-card p-4">
+            <p className="text-xs text-[#94A3B8]">Tổng ván đã lưu</p>
+            <p className="text-2xl font-bold text-[#F8FAFC] tabular-nums mt-1">{stats.total}</p>
+          </div>
+          <div className="ch-card p-4">
+            <p className="text-xs text-[#94A3B8]">Tỷ lệ thắng</p>
+            <p className="text-2xl font-bold text-[#22C55E] tabular-nums mt-1">{stats.winRate}%</p>
+          </div>
+          <div className="ch-card p-4">
+            <p className="text-xs text-[#94A3B8]">Thắng / Hòa / Thua</p>
+            <p className="text-xl font-bold text-[#F8FAFC] tabular-nums mt-1">
+              {stats.wins} / {stats.draws} / {stats.losses}
+            </p>
+          </div>
+          <div className="ch-card p-4">
+            <p className="text-xs text-[#94A3B8]">Trắng / Đen thắng</p>
+            <p className="text-xl font-bold text-[#F8FAFC] tabular-nums mt-1">
+              {stats.whiteWinRate}% / {stats.blackWinRate}%
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="ch-card p-5 space-y-3">
+            <h3 className="text-sm font-bold text-[#F8FAFC]">Biểu đồ biến động ELO</h3>
+            {chartRatingData.length === 0 ? (
+              <div className="h-[220px] flex items-center justify-center text-xs text-[#64748B] bg-[#0B1120] border border-[#1E293B] rounded-xl text-center px-4">
+                Chưa có dữ liệu ELO xếp hạng. Hoàn thành các ván đấu trực tuyến xếp hạng để xem tiến trình.
+              </div>
+            ) : (
+              <div className="h-[220px] w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={chartRatingData}>
+                    <CartesianGrid stroke="#1E293B" strokeDasharray="3 3" />
+                    <XAxis dataKey="label" tick={{ fill: '#94A3B8', fontSize: 11 }} />
+                    <YAxis domain={['auto', 'auto']} tick={{ fill: '#94A3B8', fontSize: 11 }} />
+                    <Tooltip
+                      contentStyle={{ backgroundColor: '#101827', borderColor: '#1E293B', borderRadius: 10 }}
+                    />
+                    <Line type="monotone" dataKey="rating" stroke="#168BFF" strokeWidth={2.5} dot={{ r: 3 }} />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+          </div>
+
+          <div className="ch-card p-5 space-y-3">
+            <h3 className="text-sm font-bold text-[#F8FAFC]">Kết quả theo thể thức</h3>
+            <div className="h-[220px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={stats.categoryChart}>
+                  <CartesianGrid stroke="#1E293B" strokeDasharray="3 3" />
+                  <XAxis dataKey="label" tick={{ fill: '#94A3B8', fontSize: 11 }} />
+                  <YAxis allowDecimals={false} tick={{ fill: '#94A3B8', fontSize: 11 }} />
+                  <Tooltip
+                    contentStyle={{ backgroundColor: '#101827', borderColor: '#1E293B', borderRadius: 10 }}
+                  />
+                  <Bar dataKey="wins" name="Thắng" fill="#22C55E" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="draws" name="Hòa" fill="#F59E0B" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="losses" name="Thua" fill="#EF4444" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Achievements */}
+      <div className="ch-card p-5 space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-bold text-[#F8FAFC]">Thành tựu ({achievementProgress.filter((x) => x.unlocked).length}/{ACHIEVEMENTS.length})</h2>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {achievementProgress.map(({ def, current, unlocked, pct }) => (
+            <div
+              key={def.id}
+              className={`rounded-xl border p-4 space-y-2.5 ${
+                unlocked
+                  ? 'bg-[#0066FF]/10 border-[#168BFF]/50'
+                  : 'bg-[#0B1120] border-[#1E293B]'
+              }`}
+            >
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-xl bg-[#101827] border border-[#1E293B] flex items-center justify-center shrink-0">
+                  <AchievementIcon icon={def.icon} unlocked={unlocked} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold text-[#F8FAFC] flex items-center gap-1.5">
+                    <span className="truncate">{def.titleVi}</span>
+                    {unlocked ? (
+                      <CheckCircle2 className="w-3.5 h-3.5 text-[#22C55E] shrink-0" />
+                    ) : (
+                      <Lock className="w-3 h-3 text-[#64748B] shrink-0" />
+                    )}
+                  </p>
+                  <p className="text-xs text-[#94A3B8] mt-0.5">{def.descVi}</p>
+                </div>
+              </div>
+              {def.category !== 'rank' && (
+                <div className="space-y-1">
+                  <div className="h-1.5 rounded-full bg-[#1E293B] overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-[#168BFF] transition-all"
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                  <p className="text-[11px] text-[#64748B] tabular-nums">
+                    {Math.min(current, def.target)} / {def.target}
+                  </p>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Edit Profile & Account Danger Zone */}
+      <div className="grid grid-cols-1 lg:grid-cols-[2fr_1fr] gap-4">
+        <form onSubmit={handleSave} className="ch-card p-5 space-y-4">
+          <h2 className="text-lg font-bold text-[#F8FAFC]">Chỉnh sửa hồ sơ</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <label htmlFor="prof-name" className="text-xs font-semibold text-[#94A3B8]">
+                Tên hiển thị
+              </label>
+              <input
+                id="prof-name"
+                type="text"
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+                maxLength={60}
+                className="w-full rounded-xl bg-[#0B1120] border border-[#1E293B] focus:border-[#168BFF] focus:outline-none px-4 py-2.5 text-sm text-[#F8FAFC] min-h-[44px]"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label htmlFor="prof-country" className="text-xs font-semibold text-[#94A3B8]">
+                Quốc gia (mã 2 ký tự)
+              </label>
+              <input
+                id="prof-country"
+                type="text"
+                value={country}
+                onChange={(e) => setCountry(e.target.value.toUpperCase().slice(0, 2))}
+                maxLength={2}
+                className="w-full rounded-xl bg-[#0B1120] border border-[#1E293B] focus:border-[#168BFF] focus:outline-none px-4 py-2.5 text-sm text-[#F8FAFC] min-h-[44px]"
+              />
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <label htmlFor="prof-avatar" className="text-xs font-semibold text-[#94A3B8]">
+              URL ảnh đại diện
+            </label>
+            <input
+              id="prof-avatar"
+              type="url"
+              value={photoURL}
+              onChange={(e) => setPhotoURL(e.target.value)}
+              placeholder="https://..."
+              className="w-full rounded-xl bg-[#0B1120] border border-[#1E293B] focus:border-[#168BFF] focus:outline-none px-4 py-2.5 text-sm text-[#F8FAFC] min-h-[44px]"
+            />
+          </div>
+          <label className="flex items-center justify-between gap-4 rounded-xl bg-[#0B1120] border border-[#1E293B] px-4 py-3 cursor-pointer">
+            <span className="text-sm text-[#F8FAFC]">Hiển thị hồ sơ công khai</span>
+            <input
+              type="checkbox"
+              checked={isPublic}
+              onChange={(e) => setIsPublic(e.target.checked)}
+              className="w-5 h-5 accent-[#0066FF]"
+            />
+          </label>
+          <button
+            type="submit"
+            disabled={saving}
+            className="ch-btn-primary rounded-xl px-5 py-2.5 text-sm font-semibold flex items-center gap-2 min-h-[44px] disabled:opacity-50"
+          >
+            <Save className="w-4 h-4" />
+            {saving ? 'Đang lưu...' : 'Lưu thay đổi'}
+          </button>
+        </form>
+
+        <div className="ch-card p-5 space-y-4 flex flex-col justify-between border-red-500/25">
+          <div className="space-y-2">
+            <h2 className="text-lg font-bold text-red-400">Xóa tài khoản</h2>
+            <p className="text-xs text-[#94A3B8] leading-relaxed">
+              Thao tác này sẽ xóa vĩnh viễn hồ sơ, cài đặt và đăng nhập Firebase của bạn. Không thể hoàn tác.
+            </p>
+          </div>
+          {confirmDelete ? (
+            <div className="space-y-2">
+              <p className="text-xs font-semibold text-red-300">Bạn chắc chắn muốn xóa tài khoản?</p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete(false)}
+                  className="flex-1 rounded-xl py-2.5 text-xs font-semibold bg-[#0B1120] border border-[#1E293B] text-[#94A3B8] min-h-[44px]"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDelete}
+                  disabled={deleting}
+                  className="flex-1 rounded-xl py-2.5 text-xs font-semibold bg-red-600 hover:bg-red-500 text-white min-h-[44px]"
+                >
+                  {deleting ? 'Đang xóa...' : 'Xóa vĩnh viễn'}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmDelete(true)}
+              className="w-full rounded-xl py-2.5 text-xs font-semibold border border-red-500/40 text-red-400 hover:bg-red-500/15 flex items-center justify-center gap-2 min-h-[44px]"
+            >
+              <Trash2 className="w-4 h-4" />
+              Xóa tài khoản
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};

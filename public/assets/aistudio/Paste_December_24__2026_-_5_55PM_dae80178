@@ -1,0 +1,1255 @@
+You are a senior full-stack web developer, professional UI/UX designer, chess engine engineer, and database architect.
+
+Your mission is to build a complete, modern, professional, fully functional online chess web application called "ChessHard".
+
+Do not create a simple mockup or a static demonstration. Build a real working chess platform with functional authentication, persistent database storage, intelligent chess opponents, competitive leaderboards, and post-game analysis.
+
+==================================================
+1. PROJECT INFORMATION
+==================================================
+
+Website name: ChessHard
+Slogan: "Think Deeper. Play Harder."
+Category: Online Chess Platform
+Primary language: Vietnamese
+Secondary language: English
+
+Supported platforms:
+- Android smartphones
+- iPhones
+- Tablets
+- Windows computers
+- macOS computers
+- Modern web browsers
+
+The application must be responsive, fast, secure, installable as a Progressive Web App (PWA), and optimized for touchscreen devices.
+
+==================================================
+2. TECHNOLOGY STACK
+==================================================
+
+Use the following technologies:
+
+Frontend:
+- React
+- TypeScript
+- Vite
+- Tailwind CSS
+- Lucide React icons
+- Framer Motion for smooth animations
+- React Router
+- Zustand or React Context
+
+Chess system:
+- chess.js for legal move validation
+- Stockfish WebAssembly for chess AI
+- Web Workers for background engine calculations
+- A customizable chessboard component
+- Standard FEN, PGN and UCI notation
+
+Backend:
+- Firebase Authentication
+- Cloud Firestore
+- Firebase Cloud Functions or a secure Node.js backend
+- Firebase Hosting compatibility
+- Firebase Storage for profile pictures if required
+
+Use real database connections.
+
+Never use hardcoded fake accounts, fake leaderboard scores, fake game histories, or randomly generated analysis results in production.
+
+==================================================
+3. VISUAL DESIGN
+==================================================
+
+Create a premium dark-themed chess website using black and electric blue.
+
+Color palette:
+
+Main background: #05070D
+Secondary background: #0B1120
+Card background: #101827
+Navigation background: #080D17
+Primary blue: #0066FF
+Bright blue: #168BFF
+Neon blue: #00B7FF
+Light text: #F8FAFC
+Secondary text: #94A3B8
+Border color: #1E293B
+Success: #22C55E
+Warning: #F59E0B
+Danger: #EF4444
+
+Design requirements:
+- Modern and minimal interface
+- Premium gaming platform appearance
+- Subtle blue glow effects
+- Smooth hover animations
+- Rounded corners between 12px and 20px
+- Elegant shadows
+- High contrast and readable typography
+- Beautiful interactive buttons
+- Smooth loading transitions
+- Professional responsive layouts
+- Accessible keyboard navigation
+- Reduced-motion support
+
+Use fonts such as Inter, Poppins or a similar modern font with full Vietnamese language support.
+
+Avoid excessive gradients and unnecessary visual effects.
+
+==================================================
+4. LOGO AND BRANDING
+==================================================
+
+Create an original SVG logo for ChessHard.
+
+Logo concept:
+- A modern geometric chess knight
+- Electric blue color
+- Minimal sharp lines
+- Dark background
+- Subtle glowing outline
+
+Display the website name as:
+
+ChessHard
+
+"Chess" should be white.
+"Hard" should be electric blue.
+
+Create matching:
+- Favicon
+- PWA icon
+- Loading screen
+- Login screen branding
+- Mobile application icon
+
+==================================================
+5. DESKTOP LAYOUT
+==================================================
+
+Create a fixed left sidebar with the ChessHard logo and navigation items.
+
+Sidebar menu:
+
+- Trang chủ
+- Chơi ngay
+- Đấu với máy
+- Đấu trực tuyến
+- Bảng xếp hạng
+- Lịch sử đấu
+- Phân tích ván đấu
+- Hồ sơ cá nhân
+- Cài đặt
+- Đăng xuất
+
+The main dashboard should contain:
+
+- Welcome message
+- Player avatar
+- Username
+- Current ELO rating
+- Total games
+- Win percentage
+- Current ranking
+- Quick Play button
+- Play Against AI button
+- Recent games
+- Top 10 leaderboard
+- Rating progression chart
+
+Use responsive cards and professional spacing.
+
+==================================================
+6. MOBILE DESIGN
+==================================================
+
+Design a mobile-first experience.
+
+On smartphones:
+- Remove the permanent desktop sidebar.
+- Add a fixed bottom navigation bar.
+- Display the chessboard at nearly full screen width.
+- Keep the chessboard perfectly square.
+- Prevent horizontal scrolling.
+- Support portrait and landscape orientations.
+- Respect smartphone safe areas.
+- Use touch-friendly buttons.
+- Use touch targets of at least 44px.
+- Support tap-to-move and drag-and-drop.
+- Prevent accidental page scrolling while moving pieces.
+- Display player information above and below the board.
+- Display chess clocks clearly.
+- Place secondary controls inside expandable panels.
+
+Bottom navigation:
+
+1. Trang chủ
+2. Chơi
+3. Xếp hạng
+4. Lịch sử
+5. Cá nhân
+
+Optimize the interface for screen widths starting at 320px.
+
+The website must feel like a native mobile application.
+
+==================================================
+7. LOGIN AND REGISTRATION SYSTEM
+==================================================
+
+Create a complete authentication system.
+
+Registration page:
+
+- Username
+- Email address
+- Password
+- Confirm password
+- Show/hide password
+- Create account button
+- Google sign-in option
+- Link to login page
+
+Login page:
+
+- Username or email
+- Password
+- Remember me
+- Forgot password
+- Login button
+- Google login button
+- Registration link
+
+Requirements:
+
+- Unique usernames
+- Case-insensitive username validation
+- Secure authentication through Firebase
+- Username availability checking
+- Email verification
+- Password reset
+- Persistent login session
+- Logout functionality
+- Clear Vietnamese error messages
+- Loading indicators
+- Protection against repeated login attempts
+
+Implement username login through a secure backend flow.
+
+Never store plaintext passwords.
+Never expose private authentication credentials.
+Never allow users to modify their own competitive rating directly.
+
+Allow guest users to play against the computer.
+
+Require authentication for:
+- Ranked matches
+- Global leaderboard participation
+- Cloud game history
+- Persistent player statistics
+- Cloud-saved analysis
+
+==================================================
+8. PLAYER PROFILE
+==================================================
+
+Every registered account must have a profile containing:
+
+- Profile picture
+- Unique username
+- Player ID
+- Account creation date
+- Country
+- Current ELO
+- Highest ELO
+- Global rank
+- Total games
+- Wins
+- Draws
+- Losses
+- Win rate
+- Current winning streak
+- Best winning streak
+- Recent games
+- Rating progression chart
+- Achievements
+
+Default starting competitive ELO: 1200.
+
+Allow users to:
+- Change profile picture
+- Edit display name
+- Change password
+- Update profile information
+- View previous matches
+- Manage account privacy
+- Delete their account
+
+Keep private information such as email addresses hidden from public profiles.
+
+==================================================
+9. CHESSBOARD SYSTEM
+==================================================
+
+Build a beautiful interactive chessboard.
+
+Default board colors:
+
+Light squares: #DCEAFF
+Dark squares: #3265A8
+Selected square: #00A3FF
+Last move highlight: #59B7FF
+Legal move indicators: translucent blue
+King in check: red glow
+
+Chess pieces:
+- High-quality original or properly licensed SVG pieces
+- White pieces with subtle shading
+- Black pieces with clear light outlines
+- Smooth movement animations
+
+Implement all official standard chess rules:
+
+- Legal moves
+- Check
+- Checkmate
+- Stalemate
+- Castling
+- En passant
+- Pawn promotion
+- Threefold repetition claims
+- Fivefold repetition automatic draw
+- Fifty-move rule claims
+- Seventy-five-move automatic draw
+- Dead position
+- Insufficient mating material
+- Time expiration
+- Resignation
+- Draw offers
+
+Correctly handle special cases and draw conditions.
+
+Additional features:
+
+- Drag and drop
+- Tap to move
+- Highlight legal moves
+- Highlight last move
+- Show captured pieces
+- Show material advantage
+- Flip chessboard
+- Display coordinates
+- Move history
+- Copy FEN
+- Export PGN
+- Fullscreen mode
+- Keyboard navigation
+- Confirmation before resignation
+
+Allow undo only in casual AI games when enabled.
+
+==================================================
+10. EXTREMELY STRONG CHESS AI
+==================================================
+
+Integrate a real Stockfish chess engine using WebAssembly and UCI commands.
+
+Do not use random chess moves as a replacement for an actual chess engine.
+
+The engine must run inside a Web Worker to prevent freezing the user interface.
+
+Create 16 difficulty levels.
+
+Level 1: Beginner — 200
+Level 2: Beginner — 400
+Level 3: Easy — 600
+Level 4: Easy — 800
+Level 5: Amateur — 1000
+Level 6: Intermediate — 1200
+Level 7: Intermediate — 1400
+Level 8: Advanced — 1600
+Level 9: Advanced — 1800
+Level 10: Expert — 2000
+Level 11: Master — 2200
+Level 12: Elite — 2500
+Level 13: Grandmaster — 2800
+Level 14: Super Grandmaster — 3200
+Level 15: Legendary — 3600
+Level 16: CHESSHARD EXTREME — 4000+
+
+These numbers are estimated internal difficulty labels.
+
+Do not falsely advertise any difficulty as a verified official FIDE rating.
+
+Read the actual supported UCI options from the installed Stockfish engine.
+
+Use supported settings such as:
+
+- UCI_LimitStrength
+- UCI_Elo
+- Skill Level
+- MultiPV
+- Search depth
+- Search nodes
+- Move time
+- Hash size
+- Threads
+
+Respect the minimum and maximum supported values.
+
+For difficulty levels below the available engine ELO range, implement controlled weaker engine play using evaluated candidate moves and calibrated error probabilities.
+
+For maximum difficulty:
+
+- Disable artificial strength limitations.
+- Use maximum supported Skill Level.
+- Use the strongest available engine configuration.
+- Enable NNUE evaluation when supported.
+- Allocate appropriate search time.
+- Use device-aware memory allocation.
+- Enable multithreading only when supported.
+- Provide an optional server-side engine for stronger calculations.
+- Never freeze the browser.
+
+Display maximum difficulty as:
+
+"CHESSHARD EXTREME"
+"4000+ — Cấp độ thử thách"
+"Stockfish toàn sức"
+
+Include a tooltip explaining that 4000+ is a platform challenge label and actual playing strength depends on hardware and calculation time.
+
+Allow players to choose:
+
+- Play as White
+- Play as Black
+- Random color
+- Difficulty level
+- Time control
+- Enable or disable hints
+- Enable or disable undo
+- Board theme
+
+Show an animated "Máy đang suy nghĩ..." indicator during engine calculations.
+
+Cancel outdated engine calculations when restarting or leaving a game.
+
+==================================================
+11. GAME MODES
+==================================================
+
+Create the following game modes:
+
+A. Play Against Computer
+- 16 AI difficulty levels
+- Custom time controls
+- Unlimited time
+- Practice mode
+
+B. Online Multiplayer
+- Real-time matches
+- Automatic matchmaking
+- Private game rooms
+- Create room
+- Join room using an invitation code
+- Play with friends
+- Reconnection support
+- Casual matches
+- Ranked matches
+
+C. Local Multiplayer
+- Two players on the same device
+- Automatic board rotation option
+
+D. Analysis Mode
+- Free chessboard
+- Custom positions
+- FEN import
+- PGN import
+- Stockfish evaluation
+
+==================================================
+12. CHESS CLOCK
+==================================================
+
+Support standard time controls.
+
+Bullet:
+- 1+0
+- 1+1
+- 2+1
+
+Blitz:
+- 3+0
+- 3+2
+- 5+0
+- 5+3
+
+Rapid:
+- 10+0
+- 10+5
+- 15+10
+- 30+0
+
+Classical:
+- 30+20
+- 60+0
+- 90+30
+
+Additional options:
+- Unlimited time
+- Custom time
+- Custom increment
+
+Clock behavior:
+
+- Active player clock highlighted in blue.
+- Remaining time below 30 seconds becomes orange.
+- Remaining time below 10 seconds becomes red.
+- Correctly apply increment after each completed move.
+- Use authoritative server timestamps for online matches.
+- Maintain accurate clocks after tab switching and reconnection.
+- Prevent users from manipulating competitive clocks.
+
+==================================================
+13. COMPETITIVE ELO SYSTEM
+==================================================
+
+Implement a real server-side ELO rating system.
+
+Initial rating: 1200.
+
+Expected score:
+
+EA = 1 / (1 + 10 ^ ((RB - RA) / 400))
+
+New rating:
+
+RA_new = RA + K * (SA - EA)
+
+Where:
+
+RA = current player rating
+RB = opponent rating
+SA = actual score
+Win = 1
+Draw = 0.5
+Loss = 0
+
+Use suitable K factors:
+
+- First 20 ranked games: K = 40
+- Established players below 2400: K = 32
+- Established players at or above 2400: K = 16
+
+Requirements:
+
+- Calculate ratings only on the secure backend.
+- Update both players atomically.
+- Prevent duplicate rating updates.
+- Save rating before and after each match.
+- Display rating changes after the match.
+- Maintain separate ratings for Bullet, Blitz and Rapid.
+- Maintain an overall ranking.
+
+Competitive ELO should be awarded only for validated ranked human-versus-human games.
+
+Keep AI challenge progress separate from competitive ELO.
+
+==================================================
+14. GLOBAL TOP 10 LEADERBOARD
+==================================================
+
+Create a professional real-time leaderboard displaying the top 10 registered players.
+
+Page title:
+
+"Bảng xếp hạng ChessHard"
+
+Display the following information:
+
+- Ranking position
+- Player avatar
+- Username
+- ELO rating
+- Total ranked games
+- Wins
+- Draws
+- Losses
+- Win rate
+
+Special designs:
+
+Rank 1:
+- Golden crown
+- Gold border
+- Gold glow
+- Largest podium card
+
+Rank 2:
+- Silver crown
+- Silver border
+
+Rank 3:
+- Bronze crown
+- Bronze border
+
+Ranks 4 to 10:
+- Modern dark table rows
+- Blue hover effects
+- Clear ranking numbers
+
+Create leaderboard filters:
+
+- Tổng thể
+- Bullet
+- Blitz
+- Rapid
+
+Additional requirements:
+
+- Update rankings automatically after ranked games.
+- Show the current user's personal ranking even outside the Top 10.
+- Allow users to open public player profiles.
+- Use real database records.
+- Never fabricate leaderboard players.
+
+If fewer than 10 eligible players exist, display only existing players and clearly mark remaining positions as available.
+
+Require at least five completed ranked matches for leaderboard eligibility.
+
+Resolve tied ratings using ranked wins and a deterministic final tie-breaker.
+
+==================================================
+15. AUTOMATIC GAME HISTORY
+==================================================
+
+Automatically save completed games to the database.
+
+Page title:
+
+"Lịch sử ván đấu"
+
+Save the following information:
+
+- Unique game ID
+- White player
+- Black player
+- Opponent username or AI level
+- Game date
+- Game duration
+- Game result
+- Reason for game termination
+- Time control
+- All chess moves
+- PGN
+- Initial FEN
+- Final FEN
+- Rating before the match
+- Rating after the match
+- Rating change
+- Player accuracy when available
+- Analysis status
+
+Create filters:
+
+- Tất cả
+- Chiến thắng
+- Hòa
+- Thất bại
+- Đấu với máy
+- Đấu trực tuyến
+- Đấu xếp hạng
+
+Allow users to:
+
+- Search match history
+- Open a previous match
+- Replay every move
+- Export PGN
+- Copy FEN
+- View match details
+- Start post-game analysis
+- Request a rematch
+
+Use pagination for large game histories.
+
+Save unfinished games so players can resume after refreshing the browser when permitted by the game mode.
+
+==================================================
+16. POST-GAME AI ANALYSIS
+==================================================
+
+This is one of the most important features of ChessHard.
+
+After every completed game, display a game result modal.
+
+Show:
+
+- Victory, defeat or draw
+- Winner
+- Reason for game termination
+- Game duration
+- Total moves
+- ELO change when applicable
+
+Provide buttons:
+
+- Phân tích ván đấu
+- Chơi lại
+- Tải PGN
+- Về trang chủ
+
+When users click "Phân tích ván đấu", perform a real Stockfish analysis of the entire game.
+
+Analyze every position before and after each move.
+
+Compare the played move with the best available engine move.
+
+Calculate and display:
+
+- Centipawn evaluation
+- Evaluation difference
+- Average centipawn loss
+- Estimated accuracy percentage
+- Best available move
+- Played move
+- Principal variation
+- Missed checkmates
+- Tactical mistakes
+- Material changes
+
+Classify moves using transparent evaluation criteria:
+
+- Brilliant — Nước đi thiên tài
+- Great — Nước đi xuất sắc
+- Best — Nước đi tốt nhất
+- Excellent — Nước đi rất tốt
+- Good — Nước đi tốt
+- Book — Nước đi khai cuộc
+- Inaccuracy — Nước đi thiếu chính xác
+- Mistake — Sai lầm
+- Blunder — Sai lầm nghiêm trọng
+- Missed Win — Bỏ lỡ chiến thắng
+
+Use move classification colors:
+
+Brilliant: #00D9FF
+Great: #168BFF
+Best: #22C55E
+Excellent: #84CC16
+Good: #A3E635
+Book: #A78BFA
+Inaccuracy: #FACC15
+Mistake: #F97316
+Blunder: #EF4444
+Missed Win: #DC2626
+
+Do not randomly assign brilliant moves.
+
+Only classify a move as brilliant when justified by a verified tactical sacrifice or a difficult combination supported by engine analysis.
+
+Only classify opening book moves using a real available opening database.
+
+Normalize engine scores to a consistent perspective before calculating move quality.
+
+Treat mate scores separately from ordinary centipawn evaluations.
+
+Document the custom accuracy formula and label it as an estimate.
+
+==================================================
+17. INTERACTIVE ANALYSIS SCREEN
+==================================================
+
+Create a professional analysis interface.
+
+Desktop layout:
+
+Left:
+- Vertical evaluation bar
+- Interactive chessboard
+
+Right:
+- Game summary
+- Accuracy percentages
+- Move list
+- Engine suggestions
+- Move classification
+- Best continuation
+
+Bottom:
+- Evaluation graph
+- Replay controls
+
+Mobile layout:
+
+- Evaluation bar
+- Chessboard
+- Replay controls
+- Current move explanation
+- Expandable analysis panels
+- Scrollable move history
+- Evaluation graph
+
+Replay controls:
+
+- First move
+- Previous move
+- Play
+- Pause
+- Next move
+- Last move
+
+Interactive features:
+
+- Click any move to update the board.
+- Click the evaluation graph to jump to a position.
+- Draw a blue arrow for the best move.
+- Draw a red arrow for a serious mistake.
+- Show suggested continuation.
+- Allow alternative variations.
+- Allow players to practice correcting mistakes.
+
+Show analysis progress:
+
+"Đang phân tích ván đấu..."
+"Đã phân tích 18/42 nước đi"
+
+Allow users to cancel analysis.
+
+Save completed analysis results to the database for future viewing.
+
+==================================================
+18. VIETNAMESE AI CHESS COACH
+==================================================
+
+Create a chess coaching feature named:
+
+"ChessHard AI Coach"
+
+The coach should explain chess mistakes in natural Vietnamese.
+
+Example messages:
+
+"Bạn đã bỏ lỡ cơ hội bắt quân Hậu của đối phương."
+
+"Nước đi này khiến Vua của bạn mất an toàn."
+
+"Bạn nên nhập thành sớm để bảo vệ Vua."
+
+"Đây là một nước đi tốt giúp kiểm soát trung tâm."
+
+"Bạn đã bỏ lỡ cơ hội chiếu hết sau 3 nước."
+
+Generate explanations using verified chess engine data.
+
+Include:
+
+- Opening advice
+- Middlegame advice
+- Endgame advice
+- Tactical suggestions
+- King safety
+- Piece development
+- Pawn structure
+- Material advantage
+
+Use Stockfish as the source of chess calculations.
+
+Optionally integrate Gemini API through a secure server endpoint to generate natural language explanations.
+
+Do not expose Gemini API keys in frontend code.
+
+If Gemini API is unavailable, provide a functional Vietnamese rule-based explanation system using verified analysis data.
+
+Never invent tactical claims or forced mate sequences.
+
+==================================================
+19. PLAYER STATISTICS
+==================================================
+
+Create a statistics dashboard.
+
+Display:
+
+- Total games
+- Total victories
+- Total draws
+- Total defeats
+- Win percentage
+- Highest rating
+- Current rating
+- Average accuracy
+- Average game duration
+- Best winning streak
+- Strongest AI defeated
+
+Create interactive charts:
+
+- Rating progression
+- Wins, draws and losses
+- Accuracy over time
+- Games played per day
+- Performance by time control
+- Performance as White and Black
+
+Provide date filters:
+
+- 7 days
+- 30 days
+- 90 days
+- All time
+
+All statistics must use real saved game records.
+
+==================================================
+20. ACHIEVEMENTS SYSTEM
+==================================================
+
+Create unlockable achievements:
+
+- First Victory
+- Win 10 Games
+- Win 50 Games
+- Win 100 Games
+- Five Consecutive Wins
+- Ten Consecutive Wins
+- Reach 1500 ELO
+- Reach 2000 ELO
+- Reach 2500 ELO
+- Defeat Level 10
+- Defeat Level 15
+- Defeat ChessHard Extreme
+- Enter Global Top 10
+- Reach Global Rank 1
+
+Display achievements using original SVG icons.
+
+Show progress indicators and unlock dates.
+
+Validate competitive achievements using trusted backend data.
+
+==================================================
+21. SETTINGS PAGE
+==================================================
+
+Create a complete settings page.
+
+Appearance:
+- Dark mode
+- AMOLED black mode
+- Blue accent color
+- Chessboard themes
+- Chess piece styles
+- Animation speed
+- Board coordinates
+- Legal move indicators
+- Last move highlight
+
+Gameplay:
+- Auto promotion to Queen
+- Confirm resignation
+- Confirm draw offer
+- Premoves for supported online modes
+- Board orientation
+
+Language:
+- Tiếng Việt
+- English
+
+Account:
+- Change password
+- Edit profile
+- Privacy settings
+- Logout
+- Delete account
+
+Save settings automatically.
+
+==================================================
+22. DATABASE STRUCTURE
+==================================================
+
+Create a scalable Firestore database structure.
+
+Collections:
+
+users/{userId}
+publicProfiles/{userId}
+usernames/{normalizedUsername}
+games/{gameId}
+games/{gameId}/moves/{moveId}
+analyses/{analysisId}
+leaderboards/{category}/players/{userId}
+matchmaking/{entryId}
+rooms/{roomId}
+users/{userId}/achievements/{achievementId}
+users/{userId}/settings/preferences
+users/{userId}/ratingHistory/{entryId}
+
+Use appropriate fields, references, timestamps and database indexes.
+
+Separate public player information from private account information.
+
+Implement Firestore security rules.
+
+Users must only access private records they are authorized to view.
+
+Protect:
+- Ratings
+- Match results
+- Leaderboard positions
+- Competitive statistics
+- Achievements
+- Online game state
+
+Use server-side transactions to prevent inconsistent updates.
+
+==================================================
+23. ONLINE GAME SECURITY
+==================================================
+
+Implement secure online gameplay.
+
+Requirements:
+
+- Validate every online move on the backend.
+- Verify the current player's identity.
+- Verify whose turn it is.
+- Reject illegal moves.
+- Prevent duplicate moves.
+- Prevent direct editing of game results.
+- Disable engine hints during ranked matches.
+- Disable access to live ranked game analysis.
+- Validate chess clock expiration.
+- Support temporary disconnections.
+- Prevent duplicate matchmaking entries.
+- Prevent players from playing ranked games against themselves.
+- Handle concurrent requests safely.
+
+Do not claim that the platform can completely prevent external chess engine cheating.
+
+==================================================
+24. PERFORMANCE OPTIMIZATION
+==================================================
+
+Optimize for both low-end smartphones and powerful computers.
+
+Requirements:
+
+- Lazy-load Stockfish.
+- Run chess calculations in Web Workers.
+- Stop unnecessary calculations.
+- Release unused workers and memory.
+- Use efficient database queries.
+- Paginate large lists.
+- Optimize SVG graphics.
+- Minimize React re-renders.
+- Add loading skeletons.
+- Handle slow internet connections.
+- Add offline detection.
+- Cache essential PWA assets.
+- Avoid caching private user data insecurely.
+- Provide a single-threaded engine fallback.
+- Detect WebAssembly compatibility.
+- Configure cross-origin isolation when required.
+
+The interface must remain responsive during deep chess analysis.
+
+==================================================
+25. PROGRESSIVE WEB APP
+==================================================
+
+Make ChessHard installable on mobile and desktop.
+
+Include:
+
+- manifest.webmanifest
+- Service worker
+- Application icons
+- Standalone display mode
+- Dark splash screen
+- Theme color #05070D
+- Offline fallback page
+- Install application button
+
+Display:
+
+"Cài đặt ChessHard"
+
+Allow offline computer games when engine assets are available locally.
+
+Synchronize eligible practice history after reconnecting.
+
+Never award competitive ELO for offline matches.
+
+==================================================
+26. ERROR HANDLING
+==================================================
+
+Create professional Vietnamese error messages.
+
+Examples:
+
+- "Tên người dùng đã tồn tại."
+- "Email hoặc mật khẩu không chính xác."
+- "Không thể kết nối đến máy chủ."
+- "Đối thủ đã mất kết nối."
+- "Đang kết nối lại..."
+- "Không thể tải bộ máy cờ vua."
+- "Không thể lưu ván đấu."
+- "Chưa có lịch sử thi đấu."
+- "Chưa có dữ liệu xếp hạng."
+- "Đã xảy ra lỗi khi phân tích ván đấu."
+
+Provide retry buttons and recovery options.
+
+Do not display raw technical errors to ordinary users.
+
+==================================================
+27. REQUIRED PROJECT FILES
+==================================================
+
+Generate a complete project including:
+
+- package.json
+- index.html
+- vite.config.ts
+- tsconfig.json
+- src/main.tsx
+- src/App.tsx
+- src/components/
+- src/pages/
+- src/hooks/
+- src/services/
+- src/store/
+- src/types/
+- src/utils/
+- src/engine/
+- src/workers/
+- src/styles/
+- public/
+- public/icons/
+- public/engine/
+- Backend functions
+- Firebase configuration
+- Firestore security rules
+- Firestore indexes
+- Environment variable example
+- PWA configuration
+- Automated tests
+- README.md
+
+Include clear instructions for:
+
+- Installing dependencies
+- Running locally
+- Creating a Firebase project
+- Enabling authentication
+- Connecting Firestore
+- Configuring Stockfish
+- Deploying backend functions
+- Deploying the website
+- Building the production version
+
+Follow all applicable open-source license requirements, including Stockfish GPL distribution obligations.
+
+==================================================
+28. TESTING AND QUALITY ASSURANCE
+==================================================
+
+Before considering the project complete, test:
+
+- Registration
+- Login
+- Logout
+- Password reset
+- Persistent sessions
+- Chess piece movement
+- Castling
+- En passant
+- Pawn promotion
+- Checkmate
+- Stalemate
+- Draw conditions
+- Chess clock
+- All AI difficulty levels
+- Maximum AI difficulty
+- Online matchmaking
+- Multiplayer synchronization
+- ELO calculation
+- Top 10 leaderboard
+- Automatic game saving
+- Game replay
+- Stockfish analysis
+- Evaluation charts
+- Mobile responsiveness
+- PWA installation
+- Database permissions
+
+Fix all TypeScript errors, broken imports, console errors, and build failures.
+
+Run the available build and test commands.
+
+Do not claim a test passed unless it was actually executed successfully.
+
+==================================================
+29. FINAL DEVELOPMENT INSTRUCTIONS
+==================================================
+
+Start building the complete ChessHard application immediately.
+
+Do not only explain how to create it.
+
+Generate real source code and functional components.
+
+Prioritize implementation in this order:
+
+Phase 1:
+- Core layout
+- Black and blue visual design
+- Responsive chessboard
+- Legal chess moves
+- Stockfish AI
+- Maximum difficulty
+
+Phase 2:
+- Authentication
+- User profiles
+- Database integration
+- Automatic game history
+
+Phase 3:
+- Post-game analysis
+- Evaluation graph
+- Move classification
+- Vietnamese AI coach
+
+Phase 4:
+- Online multiplayer
+- Competitive ELO
+- Global Top 10 leaderboard
+
+Phase 5:
+- Statistics
+- Achievements
+- Settings
+- PWA support
+- Performance optimization
+- Testing
+
+Do not remove existing working features when adding new features.
+
+Do not use placeholder buttons.
+
+Every visible button must perform a real action.
+
+If external configuration is required, clearly identify the missing configuration and provide exact setup instructions.
+
+The final application must have a consistent premium black and electric-blue design across all pages.
+
+Make ChessHard feel like a polished, professional, modern chess platform.
+
+Begin implementation now.

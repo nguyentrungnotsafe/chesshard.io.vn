@@ -1,0 +1,6 @@
+{
+  "name": "ChessHard",
+  "description": "Online chess platform with real Stockfish 19 WebAssembly AI, 4000+ challenge mode, Firebase auth & Firestore leaderboards, post-game analysis, Vietnamese AI coach, multiplayer, and PWA support.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#05070D" />
+    <title>ChessHard — Đang ngoại tuyến</title>
+    <style>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #05070d;
+        color: #f8fafc;
+        font-family: system-ui, -apple-system, sans-serif;
+        padding: 24px;
+      }
+      .card {
+        max-width: 420px;
+        width: 100%;
+        background: #101827;
+        border: 1px solid #1e293b;
+        border-radius: 16px;
+        padding: 32px;
+        text-align: center;
+      }
+      h1 { font-size: 24px; margin: 16px 0 8px; }
+      h1 span { color: #168bff; }
+      p { color: #94a3b8; font-size: 14px; line-height: 1.6; margin: 0 0 24px; }
+      button {
+        background: #0066ff;
+        color: #fff;
+        border: none;
+        border-radius: 10px;
+        padding: 12px 24px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <svg width="64" height="64" viewBox="0 0 512 512" fill="none" style="margin:0 auto">
+        <rect width="512" height="512" rx="108" fill="#0B1120"/>
+        <path d="M168 388H344V420H168V388Z" fill="#168BFF"/>
+        <path d="M188 352L204 294C182 282 168 258 176 232L186 200L148 188C144 186 143 181 146 178L198 118C204 111 214 106 224 106L234 90C238 84 246 84 249 91L260 112C318 118 356 164 352 232L326 352H188Z" fill="#080D17" stroke="#168BFF" stroke-width="20" stroke-linejoin="round"/>
+        <circle cx="222" cy="176" r="10" fill="#00B7FF"/>
+      </svg>
+      <h1>Chess<span>Hard</span></h1>
+      <p>Bạn đang ngoại tuyến. Vui lòng kiểm tra kết nối internet để đồng bộ ván đấu trực tuyến và bảng xếp hạng. Khi mở lại ứng dụng, các ván đấu với máy vẫn có thể chơi từ bộ nhớ đệm.</p>
+      <button onclick="location.reload()">Thử kết nối lại</button>
+    </div>
+  </body>
+</html>

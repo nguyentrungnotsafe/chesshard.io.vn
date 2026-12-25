@@ -1,0 +1,402 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default deny all unmatched paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Primitive hardened helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function isValidUsername(u) {
+      return u is string && u.size() >= 3 && u.size() <= 24 && u.matches('^[a-zA-Z0-9_]+$');
+    }
+    function isValidNormalizedUsername(u) {
+      return u is string && u.size() >= 3 && u.size() <= 24 && u.matches('^[a-z0-9_]+$');
+    }
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+    function isOptionalNumber(data, key, minVal, maxVal) {
+      return !(key in data) || (data[key] is number && data[key] >= minVal && data[key] <= maxVal);
+    }
+    function isValidPrivateUser(data, userId) {
+      return data.keys().hasAll(['uid', 'username', 'normalizedUsername', 'displayName', 'isPublic', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'username', 'normalizedUsername', 'displayName', 'photoURL', 'country', 'emailVerified', 'isPublic', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && data.uid == request.auth.uid
+        && isValidUsername(data.username)
+        && isValidNormalizedUsername(data.normalizedUsername)
+        && data.username.lower() == data.normalizedUsername
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60
+        && isOptionalString(data, 'email', 254)
+        && isOptionalString(data, 'photoURL', 500)
+        && isOptionalString(data, 'country', 8)
+        && (!('emailVerified' in data) || data.emailVerified is bool)
+        && data.isPublic is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+    function isValidPublicProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'username', 'displayName', 'rating', 'highestRating', 'totalGames', 'rankedGames', 'wins', 'draws', 'losses', 'strongestAiDefeated', 'isPublic', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'username', 'displayName', 'photoURL', 'country', 'rating', 'highestRating', 'bullet', 'blitz', 'rapid', 'totalGames', 'rankedGames', 'wins', 'draws', 'losses', 'currentStreak', 'bestStreak', 'strongestAiDefeated', 'isPublic', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId
+        && isValidUsername(data.username)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60
+        && isOptionalString(data, 'photoURL', 500)
+        && isOptionalString(data, 'country', 8)
+        && data.rating is number && data.rating >= 100 && data.rating <= 4000
+        && data.highestRating is number && data.highestRating >= 100 && data.highestRating <= 4000
+        && data.totalGames is number && data.totalGames >= 0
+        && data.rankedGames is number && data.rankedGames >= 0
+        && data.wins is number && data.wins >= 0
+        && data.draws is number && data.draws >= 0
+        && data.losses is number && data.losses >= 0
+        && isOptionalNumber(data, 'currentStreak', 0, 10000)
+        && isOptionalNumber(data, 'bestStreak', 0, 10000)
+        && data.strongestAiDefeated is number && data.strongestAiDefeated >= 0 && data.strongestAiDefeated <= 16
+        && data.isPublic is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+    function isValidUsernameClaim(data, normalizedUsername) {
+      return data.keys().hasAll(['uid', 'username', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'username', 'createdAt'])
+        && data.uid is string && data.uid == request.auth.uid
+        && isValidUsername(data.username)
+        && data.username.lower() == normalizedUsername
+        && data.createdAt is timestamp;
+    }
+    function isValidSavedGame(data) {
+      return data.keys().hasAll(['ownerId', 'mode', 'ranked', 'category', 'timeControlLabel', 'whiteId', 'whiteName', 'blackId', 'blackName', 'userColor', 'result', 'terminationReason', 'initialFen', 'finalFen', 'pgn', 'moveCount', 'durationSeconds', 'hasAnalysis', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'mode', 'ranked', 'category', 'timeControlLabel', 'initialSeconds', 'incrementSeconds', 'whiteId', 'whiteName', 'blackId', 'blackName', 'userColor', 'aiLevel', 'aiLabel', 'result', 'terminationReason', 'initialFen', 'finalFen', 'pgn', 'moveCount', 'durationSeconds', 'ratingBefore', 'ratingAfter', 'ratingChange', 'whiteAccuracy', 'blackAccuracy', 'hasAnalysis', 'createdAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid
+        && data.mode in ['ai', 'online_ranked', 'online_casual', 'local', 'analysis']
+        && data.ranked is bool
+        && data.category in ['bullet', 'blitz', 'rapid', 'classical', 'unlimited', 'custom']
+        && data.timeControlLabel is string && data.timeControlLabel.size() <= 32
+        && isOptionalNumber(data, 'initialSeconds', 0, 10800)
+        && isOptionalNumber(data, 'incrementSeconds', 0, 300)
+        && data.whiteId is string && data.whiteId.size() <= 128
+        && data.whiteName is string && data.whiteName.size() <= 64
+        && data.blackId is string && data.blackId.size() <= 128
+        && data.blackName is string && data.blackName.size() <= 64
+        && data.userColor in ['w', 'b']
+        && isOptionalNumber(data, 'aiLevel', 1, 16)
+        && isOptionalString(data, 'aiLabel', 64)
+        && data.result in ['white_win', 'black_win', 'draw', 'aborted', 'ongoing']
+        && data.terminationReason is string && data.terminationReason.size() <= 40
+        && data.initialFen is string && data.initialFen.size() <= 120
+        && data.finalFen is string && data.finalFen.size() <= 120
+        && data.pgn is string && data.pgn.size() <= 30000
+        && data.moveCount is number && data.moveCount >= 0 && data.moveCount <= 1000
+        && data.durationSeconds is number && data.durationSeconds >= 0 && data.durationSeconds <= 86400
+        && isOptionalNumber(data, 'ratingBefore', 100, 4000)
+        && isOptionalNumber(data, 'ratingAfter', 100, 4000)
+        && isOptionalNumber(data, 'ratingChange', -200, 200)
+        && isOptionalNumber(data, 'whiteAccuracy', 0, 100)
+        && isOptionalNumber(data, 'blackAccuracy', 0, 100)
+        && data.hasAnalysis is bool
+        && data.createdAt is timestamp;
+    }
+    function isValidAnalysis(data) {
+      return data.keys().hasAll(['ownerId', 'pgn', 'whiteAccuracy', 'blackAccuracy', 'engineName', 'depthUsed', 'analyzedAt'])
+        && data.keys().hasOnly(['ownerId', 'gameId', 'pgn', 'whiteAccuracy', 'blackAccuracy', 'whiteAcpl', 'blackAcpl', 'engineName', 'depthUsed', 'moveCount', 'openingName', 'openingEco', 'analyzedAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid
+        && isOptionalString(data, 'gameId', 128)
+        && data.pgn is string && data.pgn.size() <= 30000
+        && data.whiteAccuracy is number && data.whiteAccuracy >= 0 && data.whiteAccuracy <= 100
+        && data.blackAccuracy is number && data.blackAccuracy >= 0 && data.blackAccuracy <= 100
+        && isOptionalNumber(data, 'whiteAcpl', 0, 2000)
+        && isOptionalNumber(data, 'blackAcpl', 0, 2000)
+        && data.engineName is string && data.engineName.size() <= 100
+        && data.depthUsed is number && data.depthUsed >= 1 && data.depthUsed <= 40
+        && isOptionalNumber(data, 'moveCount', 0, 1000)
+        && isOptionalString(data, 'openingName', 120)
+        && isOptionalString(data, 'openingEco', 16)
+        && data.analyzedAt is timestamp;
+    }
+    function isValidStringArray(arr, maxSize) {
+      return arr is list && arr.size() <= maxSize && (arr.size() == 0 || arr[0] is string);
+    }
+    function isValidRoom(data) {
+      return data.keys().hasAll(['code', 'hostId', 'hostName', 'hostRating', 'whiteId', 'ranked', 'category', 'status', 'fen', 'turn', 'result', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['code', 'hostId', 'hostName', 'hostRating', 'guestId', 'guestName', 'guestRating', 'whiteId', 'blackId', 'ranked', 'category', 'timeControlId', 'timeControlLabel', 'initialSeconds', 'incrementSeconds', 'status', 'fen', 'pgn', 'moves', 'sanMoves', 'turn', 'whiteTimeMs', 'blackTimeMs', 'lastMoveAt', 'result', 'terminationReason', 'drawOfferBy', 'createdAt', 'updatedAt'])
+        && data.code is string && data.code.size() >= 4 && data.code.size() <= 12 && data.code.matches('^[A-Z0-9]+$')
+        && data.hostId is string && data.hostId.size() <= 128
+        && data.hostName is string && data.hostName.size() <= 64
+        && data.hostRating is number && data.hostRating >= 100 && data.hostRating <= 4000
+        && (!('guestId' in data) || data.guestId == null || (data.guestId is string && data.guestId.size() <= 128))
+        && (!('guestName' in data) || data.guestName == null || (data.guestName is string && data.guestName.size() <= 64))
+        && (!('guestRating' in data) || data.guestRating == null || (data.guestRating is number && data.guestRating >= 100 && data.guestRating <= 4000))
+        && data.whiteId is string && data.whiteId.size() <= 128
+        && (!('blackId' in data) || data.blackId == null || (data.blackId is string && data.blackId.size() <= 128))
+        && data.ranked is bool
+        && data.category in ['bullet', 'blitz', 'rapid', 'classical', 'unlimited', 'custom']
+        && isOptionalString(data, 'timeControlId', 32)
+        && isOptionalString(data, 'timeControlLabel', 32)
+        && isOptionalNumber(data, 'initialSeconds', 0, 10800)
+        && isOptionalNumber(data, 'incrementSeconds', 0, 300)
+        && data.status in ['waiting', 'active', 'finished', 'aborted']
+        && data.fen is string && data.fen.size() <= 120
+        && isOptionalString(data, 'pgn', 30000)
+        && (!('moves' in data) || isValidStringArray(data.moves, 600))
+        && (!('sanMoves' in data) || isValidStringArray(data.sanMoves, 600))
+        && data.turn in ['w', 'b']
+        && isOptionalNumber(data, 'whiteTimeMs', 0, 10800000)
+        && isOptionalNumber(data, 'blackTimeMs', 0, 10800000)
+        && isOptionalNumber(data, 'lastMoveAt', 0, 9999999999999)
+        && data.result in ['white_win', 'black_win', 'draw', 'aborted', 'ongoing']
+        && (!('terminationReason' in data) || data.terminationReason == null || (data.terminationReason is string && data.terminationReason.size() <= 40))
+        && (!('drawOfferBy' in data) || data.drawOfferBy == null || data.drawOfferBy in ['w', 'b'])
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+    function isValidMatchmaking(data, entryId) {
+      return data.keys().hasAll(['uid', 'username', 'rating', 'ranked', 'category', 'timeControlId', 'status', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'username', 'rating', 'ranked', 'category', 'timeControlId', 'timeControlLabel', 'initialSeconds', 'incrementSeconds', 'roomId', 'status', 'createdAt'])
+        && data.uid is string && data.uid == entryId && data.uid == request.auth.uid
+        && isValidUsername(data.username)
+        && data.rating is number && data.rating >= 100 && data.rating <= 4000
+        && data.ranked is bool
+        && data.category in ['bullet', 'blitz', 'rapid', 'classical']
+        && data.timeControlId is string && data.timeControlId.size() <= 32
+        && isOptionalString(data, 'timeControlLabel', 32)
+        && isOptionalNumber(data, 'initialSeconds', 0, 10800)
+        && isOptionalNumber(data, 'incrementSeconds', 0, 300)
+        && (!('roomId' in data) || data.roomId == null || (data.roomId is string && data.roomId.size() <= 128))
+        && data.status in ['searching', 'matched']
+        && data.createdAt is timestamp;
+    }
+    function isValidSettings(data) {
+      return data.keys().hasOnly(['theme', 'boardTheme', 'pieceStyle', 'animationSpeed', 'showCoordinates', 'showLegalMoves', 'highlightLastMove', 'soundEnabled', 'autoQueen', 'confirmResign', 'confirmDraw', 'premoveEnabled', 'defaultOrientation', 'language', 'isPublicProfile', 'updatedAt'])
+        && (!('theme' in data) || data.theme in ['dark', 'amoled'])
+        && (!('boardTheme' in data) || data.boardTheme in ['chesshard', 'midnight', 'obsidian', 'arctic', 'slate'])
+        && (!('pieceStyle' in data) || data.pieceStyle in ['neo', 'classic'])
+        && (!('animationSpeed' in data) || data.animationSpeed in ['fast', 'normal', 'none'])
+        && (!('defaultOrientation' in data) || data.defaultOrientation in ['w', 'b'])
+        && (!('language' in data) || data.language in ['vi', 'en']);
+    }
+
+    // 1. Private User Account (Strict PII Isolation)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidPrivateUser(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidPrivateUser(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'country', 'emailVerified', 'isPublic', 'updatedAt']);
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // User settings subcollection
+      match /settings/preferences {
+        allow get: if isValidId(userId) && isOwner(userId);
+        allow create, update: if isValidId(userId)
+          && isOwner(userId)
+          && isValidSettings(incoming());
+        allow delete: if isValidId(userId) && isOwner(userId);
+      }
+
+      // Achievements: read-only to owner (server-verified unlocks)
+      match /achievements/{achievementId} {
+        allow get: if isValidId(userId) && isValidId(achievementId) && isOwner(userId);
+        allow list: if isOwner(userId);
+        allow write: if false;
+      }
+
+      // Rating history: read-only to owner (server-calculated ELO)
+      match /ratingHistory/{entryId} {
+        allow get: if isValidId(userId) && isValidId(entryId) && isOwner(userId);
+        allow list: if isOwner(userId);
+        allow write: if false;
+      }
+    }
+
+    // 2. Public Profiles (No email / PII; competitive ELO immutable by client)
+    match /publicProfiles/{userId} {
+      allow get: if isValidId(userId) && (existing().isPublic == true || isOwner(userId));
+      allow list: if resource.data.isPublic == true;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidPublicProfile(incoming(), userId)
+        && incoming().rating == 1200
+        && incoming().highestRating == 1200
+        && incoming().rankedGames == 0
+        && incoming().totalGames == 0
+        && incoming().wins == 0
+        && incoming().draws == 0
+        && incoming().losses == 0
+        && incoming().strongestAiDefeated == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidPublicProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().username == existing().username
+        && incoming().rating == existing().rating
+        && incoming().highestRating == existing().highestRating
+        && incoming().rankedGames == existing().rankedGames
+        && incoming().wins == existing().wins
+        && incoming().draws == existing().draws
+        && incoming().losses == existing().losses
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'country', 'isPublic', 'strongestAiDefeated', 'updatedAt']);
+      allow delete: if isValidId(userId) && isOwner(userId);
+    }
+
+    // 3. Unique Username Claims (No PII, immutable, lowercase-verified)
+    match /usernames/{normalizedUsername} {
+      allow get: if isValidNormalizedUsername(normalizedUsername);
+      allow list: if false;
+      allow create: if isValidNormalizedUsername(normalizedUsername)
+        && isSignedIn()
+        && isValidUsernameClaim(incoming(), normalizedUsername)
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidNormalizedUsername(normalizedUsername) && existing().uid == request.auth.uid;
+    }
+
+    // 4. Saved Games (Strictly owner-scoped)
+    match /games/{gameId} {
+      allow get: if isValidId(gameId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(gameId)
+        && isSignedIn()
+        && isValidSavedGame(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(gameId)
+        && isOwner(existing().ownerId)
+        && isValidSavedGame(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['whiteAccuracy', 'blackAccuracy', 'hasAnalysis', 'result', 'terminationReason', 'finalFen', 'pgn', 'moveCount', 'durationSeconds']);
+      allow delete: if isValidId(gameId) && isOwner(existing().ownerId);
+
+      match /moves/{moveId} {
+        allow get: if isValidId(gameId) && isValidId(moveId)
+          && isOwner(get(/databases/$(database)/documents/games/$(gameId)).data.ownerId);
+        allow list: if isSignedIn()
+          && get(/databases/$(database)/documents/games/$(gameId)).data.ownerId == request.auth.uid;
+        allow create: if isValidId(gameId) && isValidId(moveId)
+          && isOwner(get(/databases/$(database)/documents/games/$(gameId)).data.ownerId);
+        allow update, delete: if false;
+      }
+    }
+
+    // 5. Post-Game Stockfish Analyses (Strictly owner-scoped)
+    match /analyses/{analysisId} {
+      allow get: if isValidId(analysisId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(analysisId)
+        && isSignedIn()
+        && isValidAnalysis(incoming())
+        && incoming().analyzedAt == request.time;
+      allow update: if isValidId(analysisId)
+        && isOwner(existing().ownerId)
+        && isValidAnalysis(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().analyzedAt == request.time;
+      allow delete: if isValidId(analysisId) && isOwner(existing().ownerId);
+    }
+
+    // 6. Global Leaderboards (Read-only for clients; written by trusted server only)
+    match /leaderboards/{category}/players/{userId} {
+      allow get: if isValidId(category) && isValidId(userId);
+      allow list: if category in ['overall', 'bullet', 'blitz', 'rapid'] && resource.data.rankedGames >= 5;
+      allow write: if false;
+    }
+
+    // 7. Online Multiplayer Rooms (Action-based updates & terminal state locking)
+    match /rooms/{roomId} {
+      allow get: if isValidId(roomId) && isSignedIn();
+      allow list: if isSignedIn() && (resource.data.status == 'waiting' || resource.data.hostId == request.auth.uid || resource.data.guestId == request.auth.uid);
+      allow create: if isValidId(roomId)
+        && isSignedIn()
+        && isValidRoom(incoming())
+        && incoming().hostId == request.auth.uid
+        && incoming().status == 'waiting'
+        && incoming().result == 'ongoing'
+        && incoming().guestId == null
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(roomId)
+        && isSignedIn()
+        && isValidRoom(incoming())
+        && existing().status in ['waiting', 'active']
+        && incoming().hostId == existing().hostId
+        && incoming().whiteId == existing().whiteId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Guest joins waiting room (no self-join)
+          (
+            existing().status == 'waiting'
+            && existing().guestId == null
+            && existing().hostId != request.auth.uid
+            && incoming().guestId == request.auth.uid
+            && incoming().status == 'active'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['guestId', 'guestName', 'guestRating', 'blackId', 'status', 'lastMoveAt', 'updatedAt'])
+          )
+          ||
+          // Action: Host or guest plays a move on active room
+          (
+            existing().status == 'active'
+            && incoming().guestId == existing().guestId
+            && incoming().blackId == existing().blackId
+            && (request.auth.uid == existing().hostId || request.auth.uid == existing().guestId)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['fen', 'pgn', 'moves', 'sanMoves', 'turn', 'whiteTimeMs', 'blackTimeMs', 'lastMoveAt', 'status', 'result', 'terminationReason', 'drawOfferBy', 'updatedAt'])
+          )
+          ||
+          // Action: Host cancels waiting room
+          (
+            existing().status == 'waiting'
+            && request.auth.uid == existing().hostId
+            && incoming().status == 'aborted'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'result', 'terminationReason', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(roomId) && isSignedIn() && existing().hostId == request.auth.uid && existing().status == 'waiting';
+    }
+
+    // 8. Matchmaking Queue (One ticket per user UID)
+    match /matchmaking/{entryId} {
+      allow get: if isValidId(entryId) && isSignedIn();
+      allow list: if isSignedIn() && resource.data.status == 'searching';
+      allow create: if isValidId(entryId)
+        && isOwner(entryId)
+        && isValidMatchmaking(incoming(), entryId)
+        && incoming().status == 'searching'
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(entryId)
+        && isSignedIn()
+        && isValidMatchmaking(incoming(), entryId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'roomId']);
+      allow delete: if isValidId(entryId) && isOwner(entryId);
+    }
+  }
+}
