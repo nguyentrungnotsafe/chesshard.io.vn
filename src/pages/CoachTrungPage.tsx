@@ -36,6 +36,7 @@ import { StockfishWorkerEngine, type SearchResult } from '../engine/stockfishEng
 import { useTrungVoice } from '../hooks/useTrungVoice';
 import {
   fetchTrungHealth,
+  isKnownStaticHost,
   requestTrungChat,
   toBoardArrows,
   TrungApiError,
@@ -100,8 +101,8 @@ export const CoachTrungPage: React.FC = () => {
   const [activeArrows, setActiveArrows] = useState<TrungArrow[]>([]);
   const [chatError, setChatError] = useState<string | null>(null);
   const [isCoachThinking, setIsCoachThinking] = useState(false);
-  const [geminiChatUnavailable, setGeminiChatUnavailable] = useState(false);
-  const geminiChatUnavailableRef = useRef(false);
+  const [geminiChatUnavailable, setGeminiChatUnavailable] = useState(() => isKnownStaticHost());
+  const geminiChatUnavailableRef = useRef(isKnownStaticHost());
 
   // --- Shared Play Mode State ---
   const [strengthId, setStrengthId] = useState<string>('club');
@@ -365,15 +366,13 @@ export const CoachTrungPage: React.FC = () => {
           (err.code === 'CREDITS_DEPLETED' ||
             err.code === 'AUTH_ERROR' ||
             err.code === 'STATIC_HOST');
-        const msg = err instanceof Error ? err.message : 'Không thể kết nối tới HLV Trung lúc này.';
+        const msg = err instanceof Error ? err.message : 'Đang dùng Stockfish 19 cục bộ.';
 
         if (isFallbackCode) {
           geminiChatUnavailableRef.current = true;
           setGeminiChatUnavailable(true);
           voice.markGeminiUnavailable(msg);
           setChatError(null);
-        } else {
-          setChatError(msg);
         }
 
         const localText =
@@ -381,18 +380,22 @@ export const CoachTrungPage: React.FC = () => {
           (params.bestMove
             ? `Theo Stockfish 19 cục bộ, đánh giá hiện tại là ${formatScore(params.evalScore ?? { type: 'cp', value: 0 })}. Phương án mạnh nhất là ${params.bestMove.san}.`
             : undefined);
+
         if (localText) {
+          setChatError(null);
           if (params.targetMode === 'analyze') {
             pushAnalyzeCoachMessage(
               { text: localText, source: 'stockfish_local', arrows: params.fallbackArrows },
-              isFallbackCode,
+              true,
             );
           } else {
             pushPlayCoachMessage(
               { text: localText, source: 'stockfish_local', arrows: params.fallbackArrows },
-              isFallbackCode,
+              true,
             );
           }
+        } else if (!isFallbackCode) {
+          setChatError(msg);
         }
       } finally {
         if (!isUnmountedRef.current) setIsCoachThinking(false);

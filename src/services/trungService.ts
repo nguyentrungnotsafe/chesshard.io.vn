@@ -55,12 +55,25 @@ export interface TrungHealthStatus {
   staticHost?: boolean;
 }
 
+export function isKnownStaticHost(): boolean {
+  if (typeof window === 'undefined') return false;
+  return /(?:^|\.)github\.io$/i.test(window.location.hostname) || import.meta.env.BASE_URL !== '/';
+}
+
 function isJsonResponse(res: Response): boolean {
   const ct = res.headers.get('content-type') || '';
   return ct.toLowerCase().includes('application/json');
 }
 
 export async function fetchTrungHealth(): Promise<TrungHealthStatus> {
+  if (isKnownStaticHost()) {
+    return {
+      coachTrungAvailable: false,
+      coachTtsAvailable: false,
+      geminiCreditsDepleted: false,
+      staticHost: true,
+    };
+  }
   try {
     const res = await fetch('/api/health');
     if (!res.ok || !isJsonResponse(res)) {
@@ -110,6 +123,10 @@ export async function requestTrungChat(payload: {
   lessonContext?: { title: string; goal: string; stepInstruction: string };
   history?: Array<{ role: 'user' | 'coach'; text: string }>;
 }): Promise<TrungChatResponse> {
+  if (isKnownStaticHost()) {
+    throw new TrungApiError('Chế độ web tĩnh — đang dùng Stockfish 19 cục bộ.', 'STATIC_HOST');
+  }
+
   let res: Response;
   try {
     res = await fetch('/api/coach/trung/chat', {
@@ -131,13 +148,16 @@ export async function requestTrungChat(payload: {
     error?: string;
   };
   if (!res.ok || data.ok === false) {
+    if (!data.error && !data.code) {
+      throw new TrungApiError('Chế độ web tĩnh — đang dùng Stockfish 19 cục bộ.', 'STATIC_HOST');
+    }
     throw new TrungApiError(
-      data.error || 'Không thể kết nối tới HLV Trung lúc này.',
+      data.error || 'Chưa nhận được phản hồi AI — đang dùng Stockfish 19 cục bộ.',
       data.code || (res.status === 402 ? 'CREDITS_DEPLETED' : 'UPSTREAM_ERROR'),
     );
   }
   if (!data.reply) {
-    throw new TrungApiError('Phản hồi từ HLV Trung trống.');
+    throw new TrungApiError('Chưa nhận được phản hồi AI — đang dùng Stockfish 19 cục bộ.', 'STATIC_HOST');
   }
   return {
     reply: data.reply,
@@ -150,6 +170,10 @@ export async function requestTrungTts(
   payload: { text: string; voice?: MaleVoiceId; retry?: boolean },
   signal?: AbortSignal,
 ): Promise<TrungTtsResponse> {
+  if (isKnownStaticHost()) {
+    throw new TrungApiError('Chế độ web tĩnh — đang dùng giọng trình duyệt.', 'STATIC_HOST');
+  }
+
   let res: Response;
   try {
     res = await fetch('/api/coach/trung/tts', {
@@ -173,13 +197,16 @@ export async function requestTrungTts(
     error?: string;
   };
   if (!res.ok || data.ok === false) {
+    if (!data.error && !data.code) {
+      throw new TrungApiError('Chế độ web tĩnh — đang dùng giọng trình duyệt.', 'STATIC_HOST');
+    }
     throw new TrungApiError(
-      data.error || 'Không thể tạo giọng nam cho HLV Trung.',
+      data.error || 'Chưa tạo được giọng máy chủ — đang dùng giọng trình duyệt.',
       data.code || (res.status === 402 ? 'CREDITS_DEPLETED' : 'UPSTREAM_ERROR'),
     );
   }
   if (!data.audioBase64) {
-    throw new TrungApiError('Không nhận được dữ liệu âm thanh từ máy chủ.');
+    throw new TrungApiError('Chưa nhận được âm thanh — đang dùng giọng trình duyệt.', 'STATIC_HOST');
   }
   return {
     audioBase64: data.audioBase64,

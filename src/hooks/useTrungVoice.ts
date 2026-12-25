@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { requestTrungTts, TrungApiError, type MaleVoiceId } from '../services/trungService';
+import { isKnownStaticHost, requestTrungTts, TrungApiError, type MaleVoiceId } from '../services/trungService';
 
 export interface TrungVoiceState {
   isLoading: boolean;
@@ -90,7 +90,7 @@ export function useTrungVoice(): TrungVoiceState {
   const [hasBrowserViVoice, setHasBrowserViVoice] = useState<boolean>(() =>
     Boolean(pickVietnameseMaleVoice()),
   );
-  const [geminiUnavailable, setGeminiUnavailable] = useState(false);
+  const [geminiUnavailable, setGeminiUnavailable] = useState(() => isKnownStaticHost());
   const [notice, setNotice] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
@@ -101,7 +101,7 @@ export function useTrungVoice(): TrungVoiceState {
   const cacheRef = useRef<Map<string, string>>(new Map());
   const requestSeqRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
-  const geminiUnavailableRef = useRef(false);
+  const geminiUnavailableRef = useRef(isKnownStaticHost());
   const pendingRetryRef = useRef(false);
 
   const stop = useCallback(() => {
