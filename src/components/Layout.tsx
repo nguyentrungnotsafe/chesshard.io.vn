@@ -17,6 +17,7 @@ import {
 import { useApp } from '../context/AppContext';
 import { t } from '../utils/i18n';
 import { ChessHardLogo } from './ChessHardLogo';
+import { MobileLiquidTabBar } from './MobileLiquidTabBar';
 import { PWAInstallButton } from './PWAInstallButton';
 
 export const Layout: React.FC = () => {
@@ -42,14 +43,6 @@ export const Layout: React.FC = () => {
   const accountNav = [
     { to: '/profile', label: labels.profile, icon: User },
     { to: '/settings', label: labels.settings, icon: Settings },
-  ];
-
-  const mobileItems = [
-    { to: '/', label: labels.navShortHome, icon: Home, end: true },
-    { to: '/play', label: labels.navShortPlay, icon: Play, end: true },
-    { to: '/leaderboard', label: labels.navShortRank, icon: Trophy },
-    { to: '/history', label: labels.navShortHistory, icon: History },
-    { to: '/profile', label: labels.navShortProfile, icon: User },
   ];
 
   const handleLogout = async () => {
@@ -214,53 +207,30 @@ export const Layout: React.FC = () => {
           </div>
         )}
 
-        <main className="flex-1 w-full max-w-[1280px] mx-auto px-4 sm:px-8 lg:px-12 py-6 sm:py-9 pb-24 lg:pb-12 min-w-0">
+        <main className="flex-1 w-full max-w-[1280px] mx-auto px-4 sm:px-8 lg:px-12 py-6 sm:py-9 pb-28 lg:pb-12 min-w-0">
           <div key={location.pathname} className="ch-page-enter">
             <Outlet />
           </div>
         </main>
       </div>
 
-      {/* Mobile Bottom Navigation */}
-      <nav
-        className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-[var(--ch-bg-nav)]/95 backdrop-blur-md border-t border-[var(--ch-border)] pb-safe"
-        aria-label="Điều hướng di động"
-      >
-        <div className="grid grid-cols-5 h-15">
-          {mobileItems.map((item) => {
-            const Icon = item.icon;
-            return (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.end}
-                className={({ isActive }) =>
-                  `relative flex flex-col items-center justify-center gap-1 min-h-[44px] text-[10.5px] tracking-[0.01em] transition-colors ${
-                    isActive ? 'text-[#F2F0EC] font-medium' : 'text-[#737C8C] hover:text-[#CBD5E1]'
-                  }`
-                }
-              >
-                {({ isActive }) => (
-                  <>
-                    {isActive && (
-                      <span className="absolute top-0 inset-x-5 h-[1.5px] bg-[#4092FF]" aria-hidden="true" />
-                    )}
-                    <Icon className={`w-[18px] h-[18px] ${isActive ? 'text-[#4092FF]' : ''}`} />
-                    <span className="truncate max-w-[64px]">{item.label}</span>
-                  </>
-                )}
-              </NavLink>
-            );
-          })}
-        </div>
-      </nav>
+      {/* Mobile Floating Liquid-Glass Tab Bar (hidden on desktop) */}
+      <MobileLiquidTabBar
+        labels={{
+          home: labels.navShortHome,
+          play: labels.navShortPlay,
+          rank: labels.navShortRank,
+          history: labels.navShortHistory,
+          profile: labels.navShortProfile,
+        }}
+      />
 
       {/* Subtle Toast */}
       {toast && (
         <div
           role="status"
           aria-live="polite"
-          className={`fixed bottom-20 lg:bottom-6 right-5 z-50 max-w-sm rounded-[6px] px-4 py-3 text-[13px] border bg-[#0C1018]/95 backdrop-blur-md shadow-2xl ${
+          className={`fixed bottom-24 lg:bottom-6 right-5 z-50 max-w-sm rounded-[6px] px-4 py-3 text-[13px] border bg-[#0C1018]/95 backdrop-blur-md shadow-2xl ${
             toast.type === 'success'
               ? 'border-[#34D399]/35 text-[#A7F3D0]'
               : toast.type === 'error'
