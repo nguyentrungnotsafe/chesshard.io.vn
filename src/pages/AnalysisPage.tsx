@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { Chess } from 'chess.js';
 import {
   ChevronFirst,
@@ -30,16 +30,18 @@ import type {
   AnalyzedMove,
   EngineScore,
   GameAnalysisSummary,
-  MoveClassification,
+  PieceColor,
 } from '../types/chess';
 import {
   ACCURACY_FORMULA_NOTE_VI,
   CLASSIFICATION_META,
+  CLASSIFICATION_ORDER,
 } from '../utils/constants';
 import {
   classifyMove,
   computeAverageAccuracy,
   createEmptyClassificationCounts,
+  findNextPlyByClassification,
   formatScore,
   getMaterialBalance,
   scoreToEvalBarPercent,
@@ -49,6 +51,7 @@ import { findDeepestOpening, lookupOpening } from '../utils/openings';
 import { generateRuleBasedVietnameseExplanation } from '../utils/coach';
 import { classifyMoveSoundKind, playChessSound, preloadChessSounds } from '../utils/sound';
 import { Chessboard, type BoardArrow } from '../components/Chessboard';
+import { MoveBadge } from '../components/MoveBadge';
 
 function scoreToGraphValue(s: EngineScore): number {
   if (s.type === 'mate') return s.value > 0 ? 10 : -10;
@@ -57,13 +60,17 @@ function scoreToGraphValue(s: EngineScore): number {
 
 export const AnalysisPage: React.FC = () => {
   const [searchParams] = useSearchParams();
+  const location = useLocation();
   const gameIdParam = searchParams.get('gameId');
+  const autoAnalyzeParam = searchParams.get('autoAnalyze') === '1';
+  const navState = (location.state as { pgn?: string; gameId?: string } | null) ?? null;
   const { firebaseUser, games, settings, showToast } = useApp();
 
   const sourceGame = useMemo(
     () => (gameIdParam ? games.find((g) => g.id === gameIdParam) ?? null : null),
     [gameIdParam, games],
   );
+  const initialPgnFromSource = sourceGame?.pgn || (navState?.pgn ?? '');
 
   const [pgnInput, setPgnInput] = useState('');
   const [fenInput, setFenInput] = useState('');
@@ -83,6 +90,7 @@ export const AnalysisPage: React.FC = () => {
   const [aiCoachLoading, setAiCoachLoading] = useState(false);
   const [aiCoachOverrides, setAiCoachOverrides] = useState<Record<number, { text: string; source: 'gemini' | 'rule' }>>({});
   const cancelFlagRef = useRef(false);
+  const autoAnalyzedKeyRef = useRef<string | null>(null);
   const lastSoundPlyRef = useRef<{ fensLen: number; ply: number }>({ fensLen: 1, ply: 0 });
 
   const loadGameFromPgn = useCallback((pgn: string, gameId?: string) => {
@@ -114,13 +122,13 @@ export const AnalysisPage: React.FC = () => {
     return true;
   }, []);
 
-  // Load game from query param automatically
+  // Load game from query param or route state automatically
   useEffect(() => {
-    if (sourceGame?.pgn) {
-      setPgnInput(sourceGame.pgn);
-      loadGameFromPgn(sourceGame.pgn, sourceGame.id);
+    if (initialPgnFromSource) {
+      setPgnInput(initialPgnFromSource);
+      loadGameFromPgn(initialPgnFromSource, sourceGame?.id ?? navState?.gameId ?? gameIdParam ?? undefined);
     }
-  }, [sourceGame, loadGameFromPgn]);
+  }, [initialPgnFromSource, sourceGame?.id, navState?.gameId, gameIdParam, loadGameFromPgn]);
 
   // Auto-play timer
   useEffect(() => {
@@ -176,8 +184,8 @@ export const AnalysisPage: React.FC = () => {
     };
   }, []);
 
-  const handleRunFullAnalysis = async () => {
-    const pgnToAnalyze = sourceGame?.pgn || pgnInput;
+  const handleRunFullAnalysis = useCallback(async (overridePgn?: string) => {
+    const pgnToAnalyze = overridePgn || initialPgnFromSource || pgnInput;
     const parsed = parsePgnToMoves(pgnToAnalyze);
     if (!parsed.valid) {
       setShowImport(true);
@@ -372,6 +380,25 @@ export const AnalysisPage: React.FC = () => {
     } finally {
       setAnalyzing(false);
     }
+  }, [analysisDepth, firebaseUser, initialPgnFromSource, pgnInput, showToast, sourceGame?.id]);
+
+  // Auto-run analysis once when arriving directly from a finished game modal
+  useEffect(() => {
+    if (!autoAnalyzeParam || analyzing || !initialPgnFromSource) return;
+    const targetId = sourceGame?.id ?? navState?.gameId ?? gameIdParam ?? initialPgnFromSource.slice(0, 32);
+    if (autoAnalyzedKeyRef.current === targetId) return;
+    if (gameIdParam && getLocalAnalysis(gameIdParam)) {
+      autoAnalyzedKeyRef.current = targetId;
+      return;
+    }
+    autoAnalyzedKeyRef.current = targetId;
+    void handleRunFullAnalysis(initialPgnFromSource);
+  }, [autoAnalyzeParam, analyzing, initialPgnFromSource, sourceGame?.id, navState?.gameId, gameIdParam, handleRunFullAnalysis]);
+
+  const handleJumpToClassification = (classification: (typeof CLASSIFICATION_ORDER)[number], color?: PieceColor) => {
+    if (!analysis) return;
+    const nextPly = findNextPlyByClassification(analysis.moves, classification, selectedPly, color);
+    if (nextPly !== null) setSelectedPly(nextPly);
   };
 
   const activeMove: AnalyzedMove | null =
@@ -556,7 +583,7 @@ export const AnalysisPage: React.FC = () => {
           ) : (
             <button
               type="button"
-              onClick={handleRunFullAnalysis}
+              onClick={() => void handleRunFullAnalysis()}
               className="ch-btn-primary rounded-[6px] px-5 py-2.5 text-[13px] font-semibold min-h-[44px]"
             >
               Phân tích Stockfish
@@ -673,6 +700,11 @@ export const AnalysisPage: React.FC = () => {
                 interactive={!analyzing}
                 lastMove={activeMove ? { from: activeMove.from, to: activeMove.to } : null}
                 arrows={arrows}
+                moveBadge={
+                  activeMove
+                    ? { square: activeMove.to, classification: activeMove.classification }
+                    : null
+                }
                 boardTheme={settings.boardTheme}
                 pieceStyle={settings.pieceStyle}
                 showCoordinates={settings.showCoordinates}
@@ -740,37 +772,109 @@ export const AnalysisPage: React.FC = () => {
 
         {/* Right: Summary + Vietnamese AI Coach + Move list */}
         <div className="lg:col-span-5 space-y-4">
-          {/* Accuracy Summary */}
-          {analysis && (
+          {/* Accuracy Summary & 10 Move Evaluation Badges */}
+          {analysis ? (
             <div className="ch-card p-4 space-y-3">
               <div className="flex items-center justify-between text-xs text-[#94A3B8]">
                 <span>{analysis.engineName} · Độ sâu {analysis.depthUsed}</span>
-                {analysis.opening && <span className="text-[#A78BFA]">{analysis.opening.eco} {analysis.opening.name}</span>}
+                {analysis.opening && (
+                  <span className="text-[#CCA476] truncate max-w-[55%]">
+                    {analysis.opening.eco} {analysis.opening.name}
+                  </span>
+                )}
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="rounded-xl bg-[#0B1120] border border-[#1E293B] p-3 text-center">
-                  <p className="text-xs text-[#94A3B8]">Độ chính xác Trắng*</p>
-                  <p className="text-2xl font-bold text-[#F8FAFC] font-mono-num">{analysis.whiteAccuracy}%</p>
-                  <p className="text-[11px] text-[#94A3B8] tabular-nums">ACPL {analysis.whiteAcpl}</p>
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="rounded-lg bg-[#0B1120] border border-[#1E293B] p-2.5 text-center">
+                  <p className="text-[11px] text-[#94A3B8]">Độ chính xác Trắng*</p>
+                  <p className="text-xl font-bold text-[#F8FAFC] font-mono-num">{analysis.whiteAccuracy}%</p>
+                  <p className="text-[11px] text-[#64748B] tabular-nums">ACPL {analysis.whiteAcpl}</p>
                 </div>
-                <div className="rounded-xl bg-[#0B1120] border border-[#1E293B] p-3 text-center">
-                  <p className="text-xs text-[#94A3B8]">Độ chính xác Đen*</p>
-                  <p className="text-2xl font-bold text-[#F8FAFC] font-mono-num">{analysis.blackAccuracy}%</p>
-                  <p className="text-[11px] text-[#94A3B8] tabular-nums">ACPL {analysis.blackAcpl}</p>
+                <div className="rounded-lg bg-[#0B1120] border border-[#1E293B] p-2.5 text-center">
+                  <p className="text-[11px] text-[#94A3B8]">Độ chính xác Đen*</p>
+                  <p className="text-xl font-bold text-[#F8FAFC] font-mono-num">{analysis.blackAccuracy}%</p>
+                  <p className="text-[11px] text-[#64748B] tabular-nums">ACPL {analysis.blackAcpl}</p>
                 </div>
               </div>
-              <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-[#94A3B8]">
-                {(Object.keys(CLASSIFICATION_META) as MoveClassification[]).map((k) => {
-                  const total = analysis.whiteCounts[k] + analysis.blackCounts[k];
-                  if (total === 0) return null;
+
+              <div className="border-t border-white/[0.07] pt-2.5 space-y-1">
+                <div className="grid grid-cols-[1fr_auto_auto] gap-x-4 px-1 pb-1 text-[10.5px] font-medium text-[#6E7786]">
+                  <span>Đánh giá nước đi (10 loại)</span>
+                  <span className="w-8 text-center">Trắng</span>
+                  <span className="w-8 text-center">Đen</span>
+                </div>
+                <div className="space-y-0.5" data-testid="classification-breakdown">
+                  {CLASSIFICATION_ORDER.map((k) => {
+                    const meta = CLASSIFICATION_META[k];
+                    const wCount = analysis.whiteCounts[k];
+                    const bCount = analysis.blackCounts[k];
+                    const hasAny = wCount > 0 || bCount > 0;
+                    const isActive = activeMove?.classification === k;
+                    return (
+                      <div
+                        key={k}
+                        className={`grid grid-cols-[1fr_auto_auto] items-center gap-x-4 px-1.5 py-1 rounded-md transition-colors ${
+                          isActive
+                            ? 'bg-white/[0.06]'
+                            : hasAny
+                            ? 'hover:bg-white/[0.04]'
+                            : 'opacity-45'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          disabled={!hasAny}
+                          onClick={() => handleJumpToClassification(k)}
+                          className="flex items-center gap-2 text-left min-w-0 disabled:cursor-default"
+                        >
+                          <MoveBadge classification={k} size={20} showTitle={false} decorative />
+                          <span className="text-[12.5px] font-medium truncate" style={{ color: meta.color }}>
+                            {meta.labelVi}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={wCount === 0}
+                          onClick={() => handleJumpToClassification(k, 'w')}
+                          aria-label={`${meta.labelVi} Trắng: ${wCount}`}
+                          className="w-8 text-center font-mono-num text-[12.5px] font-semibold tabular-nums text-[#F2F0EC] hover:text-[#6BB0FF] disabled:text-[#626B7A] disabled:cursor-default"
+                        >
+                          {wCount}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={bCount === 0}
+                          onClick={() => handleJumpToClassification(k, 'b')}
+                          aria-label={`${meta.labelVi} Đen: ${bCount}`}
+                          className="w-8 text-center font-mono-num text-[12.5px] font-semibold tabular-nums text-[#CBD5E1] hover:text-[#6BB0FF] disabled:text-[#626B7A] disabled:cursor-default"
+                        >
+                          {bCount}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+              <p className="text-[10.5px] text-[#64748B] leading-snug">*{analysis.accuracyFormulaNote}</p>
+            </div>
+          ) : (
+            <div className="ch-card p-4 space-y-2.5" data-testid="classification-legend">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-[13px] font-semibold text-[#F2F0EC]">10 biểu tượng đánh giá nước đi</h2>
+                <span className="text-[11px] text-[#7D8696]">Tự chấm sau phân tích</span>
+              </div>
+              <div className="grid grid-cols-2 gap-x-3 gap-y-2">
+                {CLASSIFICATION_ORDER.map((k) => {
+                  const meta = CLASSIFICATION_META[k];
                   return (
-                    <span key={k} style={{ color: CLASSIFICATION_META[k].color }}>
-                      {CLASSIFICATION_META[k].labelVi}: {total}
-                    </span>
+                    <div key={k} className="flex items-center gap-2 min-w-0">
+                      <MoveBadge classification={k} size={20} showTitle={false} decorative />
+                      <span className="text-[12px] truncate" style={{ color: meta.color }}>
+                        {meta.labelVi}
+                      </span>
+                    </div>
                   );
                 })}
               </div>
-              <p className="text-[11px] text-[#64748B] leading-snug">*{analysis.accuracyFormulaNote}</p>
             </div>
           )}
 
@@ -794,11 +898,14 @@ export const AnalysisPage: React.FC = () => {
             </div>
 
             {activeMove && (
-              <div className="flex items-center justify-between text-[13px]">
-                <span className="font-mono-num font-medium text-[#F2F0EC]">
-                  {activeMove.moveNumber}{activeMove.color === 'w' ? '.' : '...'} {activeMove.san}
+              <div className="flex items-center justify-between gap-2 text-[13px]">
+                <span className="flex items-center gap-2 font-mono-num font-medium text-[#F2F0EC]">
+                  <MoveBadge classification={activeMove.classification} size={22} showTitle={false} decorative />
+                  <span>
+                    {activeMove.moveNumber}{activeMove.color === 'w' ? '.' : '...'} {activeMove.san}
+                  </span>
                 </span>
-                <span style={{ color: CLASSIFICATION_META[activeMove.classification].color }} className="font-medium text-[12.5px]">
+                <span style={{ color: CLASSIFICATION_META[activeMove.classification].color }} className="font-medium text-[12.5px] whitespace-nowrap">
                   {CLASSIFICATION_META[activeMove.classification].labelVi} ({formatScore(activeMove.evalAfter)})
                 </span>
               </div>
@@ -828,28 +935,25 @@ export const AnalysisPage: React.FC = () => {
                   const ply = idx + 1;
                   const analyzed = analysis?.moves[idx];
                   const active = selectedPly === ply;
-                  const dotColor = analyzed ? CLASSIFICATION_META[analyzed.classification].color : undefined;
                   return (
                     <button
                       key={ply}
                       type="button"
                       onClick={() => setSelectedPly(ply)}
-                      className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left transition-colors ${
+                      className={`flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg text-left transition-colors ${
                         active
                           ? 'bg-[#0066FF]/25 border border-[#168BFF] text-white'
                           : 'bg-[#0B1120] border border-transparent hover:border-[#1E293B] text-[#CBD5E1]'
                       }`}
                     >
-                      <span>
+                      <span className="truncate">
                         <span className="text-[#64748B] mr-1.5">
                           {idx % 2 === 0 ? `${Math.floor(idx / 2) + 1}.` : ''}
                         </span>
                         {san}
                       </span>
                       {analyzed && (
-                        <span className="text-[10px] font-bold" style={{ color: dotColor }}>
-                          {CLASSIFICATION_META[analyzed.classification].symbol}
-                        </span>
+                        <MoveBadge classification={analyzed.classification} size={18} />
                       )}
                     </button>
                   );

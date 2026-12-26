@@ -335,20 +335,33 @@ export const BOARD_THEMES: Record<
   },
 };
 
+export const CLASSIFICATION_ORDER: MoveClassification[] = [
+  'brilliant',
+  'great',
+  'best',
+  'excellent',
+  'good',
+  'book',
+  'inaccuracy',
+  'mistake',
+  'missed_win',
+  'blunder',
+];
+
 export const CLASSIFICATION_META: Record<
   MoveClassification,
-  { color: string; labelVi: string; labelEn: string; symbol: string }
+  { color: string; badgeColor: string; labelVi: string; labelEn: string; symbol: string }
 > = {
-  brilliant: { color: '#00D9FF', labelVi: 'Nước đi thiên tài', labelEn: 'Brilliant', symbol: '!!' },
-  great: { color: '#168BFF', labelVi: 'Nước đi xuất sắc', labelEn: 'Great', symbol: '!' },
-  best: { color: '#22C55E', labelVi: 'Nước đi tốt nhất', labelEn: 'Best', symbol: '★' },
-  excellent: { color: '#84CC16', labelVi: 'Nước đi rất tốt', labelEn: 'Excellent', symbol: '✓' },
-  good: { color: '#A3E635', labelVi: 'Nước đi tốt', labelEn: 'Good', symbol: '·' },
-  book: { color: '#A78BFA', labelVi: 'Nước đi khai cuộc', labelEn: 'Book', symbol: '📖' },
-  inaccuracy: { color: '#FACC15', labelVi: 'Thiếu chính xác', labelEn: 'Inaccuracy', symbol: '?!' },
-  mistake: { color: '#F97316', labelVi: 'Sai lầm', labelEn: 'Mistake', symbol: '?' },
-  blunder: { color: '#EF4444', labelVi: 'Sai lầm nghiêm trọng', labelEn: 'Blunder', symbol: '??' },
-  missed_win: { color: '#DC2626', labelVi: 'Bỏ lỡ chiến thắng', labelEn: 'Missed Win', symbol: '×' },
+  brilliant: { color: '#2AC7C7', badgeColor: '#1BA4A4', labelVi: 'Thiên tài', labelEn: 'Brilliant', symbol: '!!' },
+  great: { color: '#4EA6E8', badgeColor: '#2A87C9', labelVi: 'Xuất sắc', labelEn: 'Great', symbol: '!' },
+  best: { color: '#7BD143', badgeColor: '#63B32E', labelVi: 'Tốt nhất', labelEn: 'Best', symbol: '★' },
+  excellent: { color: '#85D147', badgeColor: '#6AB62F', labelVi: 'Rất tốt', labelEn: 'Excellent', symbol: '👍' },
+  good: { color: '#99C270', badgeColor: '#7DA456', labelVi: 'Tốt', labelEn: 'Good', symbol: '✓' },
+  book: { color: '#CCA476', badgeColor: '#A37B4E', labelVi: 'Khai cuộc', labelEn: 'Book', symbol: '📖' },
+  inaccuracy: { color: '#F7D243', badgeColor: '#E0A800', labelVi: 'Thiếu chính xác', labelEn: 'Inaccuracy', symbol: '?!' },
+  mistake: { color: '#F59E42', badgeColor: '#EC861E', labelVi: 'Sai lầm', labelEn: 'Mistake', symbol: '?' },
+  missed_win: { color: '#EE7454', badgeColor: '#E05A37', labelVi: 'Bỏ lỡ cơ hội', labelEn: 'Miss', symbol: '×' },
+  blunder: { color: '#F0565B', badgeColor: '#CA2026', labelVi: 'Sai lầm nghiêm trọng', labelEn: 'Blunder', symbol: '??' },
 };
 
 export const TERMINATION_LABELS_VI: Record<string, string> = {

@@ -254,3 +254,21 @@ export function createEmptyClassificationCounts(): Record<MoveClassification, nu
     missed_win: 0,
   };
 }
+
+/**
+ * Return the next ply matching a given move classification (and optional color),
+ * wrapping back to the first match after the current selection.
+ */
+export function findNextPlyByClassification(
+  moves: Array<{ ply: number; classification: MoveClassification; color: PieceColor }>,
+  classification: MoveClassification,
+  currentPly: number,
+  color?: PieceColor,
+): number | null {
+  const matches = moves.filter(
+    (m) => m.classification === classification && (color === undefined || m.color === color),
+  );
+  if (matches.length === 0) return null;
+  const after = matches.find((m) => m.ply > currentPly);
+  return after ? after.ply : matches[0].ply;
+}

@@ -563,7 +563,11 @@ export const PlayLocalPage: React.FC = () => {
       {completedGame && (
         <GameResultModal
           game={completedGame}
-          onAnalyze={() => navigate(`/analysis?gameId=${completedGame.id}`, { state: { pgn: completedGame.pgn, gameId: completedGame.id } })}
+          onAnalyze={() =>
+            navigate(`/analysis?gameId=${encodeURIComponent(completedGame.id)}&autoAnalyze=1`, {
+              state: { pgn: completedGame.pgn, gameId: completedGame.id },
+            })
+          }
           onRematch={startGame}
           onDownloadPgn={downloadPgn}
           onHome={() => navigate('/')}

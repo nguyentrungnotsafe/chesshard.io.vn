@@ -1,8 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Chess, type Square } from 'chess.js';
-import type { AnimationSpeed, BoardThemeId, PieceColor, PieceStyleId, PieceType } from '../types/chess';
+import type {
+  AnimationSpeed,
+  BoardThemeId,
+  MoveClassification,
+  PieceColor,
+  PieceStyleId,
+  PieceType,
+} from '../types/chess';
 import { BOARD_THEMES } from '../utils/constants';
 import { ChessPieceSvg } from './ChessPieces';
+import { MoveBadge } from './MoveBadge';
 
 export interface BoardArrow {
   from: string;
@@ -17,6 +25,7 @@ interface ChessboardProps {
   allowedColors?: PieceColor[];
   lastMove?: { from: string; to: string } | null;
   arrows?: BoardArrow[];
+  moveBadge?: { square: string; classification: MoveClassification } | null;
   boardTheme?: BoardThemeId;
   pieceStyle?: PieceStyleId;
   showCoordinates?: boolean;
@@ -69,6 +78,7 @@ export const Chessboard: React.FC<ChessboardProps> = ({
   allowedColors = ['w', 'b'],
   lastMove = null,
   arrows = [],
+  moveBadge = null,
   boardTheme = 'chesshard',
   pieceStyle = 'neo',
   showCoordinates = true,
@@ -456,6 +466,27 @@ export const Chessboard: React.FC<ChessboardProps> = ({
           </div>
         )}
       </div>
+
+      {/* Move classification corner badge — rendered outside overflow-hidden grid so edge squares never clip */}
+      {moveBadge && /^[a-h][1-8]$/.test(moveBadge.square) && (() => {
+        const { col, row } = squareToGrid(moveBadge.square, orientation);
+        const topPct = row === 0 ? 4.2 : row * 12.5 + 0.6;
+        const leftPct = col === 7 ? 94.6 : (col + 1) * 12.5 - 0.6;
+        return (
+          <div
+            className="absolute z-30 flex items-center justify-center pointer-events-none ch-dot-pop w-[21px] h-[21px] sm:w-[28px] sm:h-[28px]"
+            style={{
+              top: `${topPct}%`,
+              left: `${leftPct}%`,
+              transform: 'translate(-50%, -35%)',
+            }}
+            data-testid="board-move-badge"
+            data-square={moveBadge.square}
+          >
+            <MoveBadge classification={moveBadge.classification} size="full" className="w-full h-full" elevated ring />
+          </div>
+        );
+      })()}
     </div>
   );
 };

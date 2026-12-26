@@ -758,7 +758,11 @@ export const PlayOnlinePage: React.FC = () => {
         {completedGame && (
           <GameResultModal
             game={completedGame}
-            onAnalyze={() => navigate(`/analysis?gameId=${encodeURIComponent(completedGame.id)}`)}
+            onAnalyze={() =>
+              navigate(`/analysis?gameId=${encodeURIComponent(completedGame.id)}&autoAnalyze=1`, {
+                state: { pgn: completedGame.pgn, gameId: completedGame.id },
+              })
+            }
             onRematch={() => {
               setCompletedGame(null);
               setActiveRoom(null);

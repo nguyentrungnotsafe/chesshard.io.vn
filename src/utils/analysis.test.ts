@@ -4,11 +4,14 @@ import {
   classifyMove,
   computeCentipawnLoss,
   computeMoveAccuracy,
+  createEmptyClassificationCounts,
+  findNextPlyByClassification,
   formatScore,
   getMaterialBalance,
   normalizeScoreToWhite,
   scoreToWinProbability,
 } from './analysis';
+import { CLASSIFICATION_META, CLASSIFICATION_ORDER } from './constants';
 
 test('normalizeScoreToWhite flips Black perspective scores', () => {
   assert.deepEqual(normalizeScoreToWhite({ type: 'cp', value: 150 }, 'w'), { type: 'cp', value: 150 });
@@ -78,4 +81,31 @@ test('getMaterialBalance reports captures and advantage', () => {
   assert.equal(upQueen.delta, 9);
   assert.ok(upQueen.capturedByWhite.includes('q'));
   assert.ok(scoreToWinProbability({ type: 'cp', value: 0 }, 'w') === 50);
+});
+
+test('CLASSIFICATION_ORDER includes all 10 distinct badge types with metadata', () => {
+  assert.equal(CLASSIFICATION_ORDER.length, 10);
+  assert.equal(new Set(CLASSIFICATION_ORDER).size, 10);
+  const counts = createEmptyClassificationCounts();
+  for (const key of CLASSIFICATION_ORDER) {
+    assert.ok(key in counts, `Missing count key ${key}`);
+    assert.ok(CLASSIFICATION_META[key].badgeColor.startsWith('#'));
+    assert.ok(CLASSIFICATION_META[key].labelVi.length > 0);
+  }
+});
+
+test('findNextPlyByClassification finds and wraps matching plies by classification and color', () => {
+  const moves = [
+    { ply: 1, classification: 'book' as const, color: 'w' as const },
+    { ply: 2, classification: 'best' as const, color: 'b' as const },
+    { ply: 3, classification: 'blunder' as const, color: 'w' as const },
+    { ply: 4, classification: 'best' as const, color: 'b' as const },
+    { ply: 5, classification: 'blunder' as const, color: 'w' as const },
+  ];
+  assert.equal(findNextPlyByClassification(moves, 'blunder', 0), 3);
+  assert.equal(findNextPlyByClassification(moves, 'blunder', 3), 5);
+  assert.equal(findNextPlyByClassification(moves, 'blunder', 5), 3);
+  assert.equal(findNextPlyByClassification(moves, 'blunder', 0, 'b'), null);
+  assert.equal(findNextPlyByClassification(moves, 'best', 2, 'b'), 4);
+  assert.equal(findNextPlyByClassification(moves, 'brilliant', 0), null);
 });
