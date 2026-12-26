@@ -28,6 +28,13 @@ import type {
   TerminationReason,
 } from '../types/chess';
 import {
+  AI_CHARACTERS,
+  formatAiOpponentLabel,
+  getAiCharacterById,
+  pickCharacterReaction,
+  resolveAiOpponent,
+} from '../utils/aiCharacters';
+import {
   AI_LEVELS,
   BOARD_THEMES,
   EXTREME_TOOLTIP_VI,
@@ -36,6 +43,7 @@ import {
 import { evaluateChessGameStatus, uciToSan } from '../utils/chessRules';
 import { formatScore, getMaterialBalance } from '../utils/analysis';
 import { formatClock, playChessSound } from '../utils/sound';
+import { AiCharacterAvatar } from '../components/AiCharacterAvatar';
 import { Chessboard, type BoardArrow } from '../components/Chessboard';
 import { GameResultModal } from '../components/GameResultModal';
 
@@ -58,9 +66,12 @@ export const PlayAIPage: React.FC = () => {
     Number.isFinite(initialLevelParam) && initialLevelParam >= 1 && initialLevelParam <= 16
       ? initialLevelParam
       : 6;
+  const initialCharacterParam = searchParams.get('character');
+  const initialCharacterId = getAiCharacterById(initialCharacterParam)?.id ?? null;
 
   // Setup configuration
   const [phase, setPhase] = useState<'setup' | 'playing'>('setup');
+  const [selectedCharacterId, setSelectedCharacterId] = useState<string | null>(initialCharacterId);
   const [selectedLevel, setSelectedLevel] = useState(clampedInitialLevel);
   const [colorChoice, setColorChoice] = useState<'w' | 'b' | 'random'>('w');
   const [timeControlId, setTimeControlId] = useState('10+0');
@@ -80,6 +91,7 @@ export const PlayAIPage: React.FC = () => {
   const [engineThinking, setEngineThinking] = useState(false);
   const [engineInfo, setEngineInfo] = useState<EngineInfo | null>(null);
   const [engineError, setEngineError] = useState<string | null>(null);
+  const [characterNote, setCharacterNote] = useState<string>('');
   const [hintMove, setHintMove] = useState<{ uci: string; san: string } | null>(null);
   const [completedGame, setCompletedGame] = useState<SavedGame | null>(null);
   const [confirmResignOpen, setConfirmResignOpen] = useState(false);
@@ -92,13 +104,16 @@ export const PlayAIPage: React.FC = () => {
   const activeRunIdRef = useRef(0);
   const gameFinishedRef = useRef(false);
   const draftRestoredRef = useRef(false);
+  const autoStartedRef = useRef(false);
   const lastMoveByAiRef = useRef(false);
   const delayTimerRef = useRef<number | null>(null);
 
-  const selectedDiff = useMemo(
-    () => AI_LEVELS.find((l) => l.level === selectedLevel) ?? AI_LEVELS[5],
-    [selectedLevel],
+  const resolvedOpponent = useMemo(
+    () => resolveAiOpponent(selectedCharacterId, selectedLevel, AI_LEVELS),
+    [selectedCharacterId, selectedLevel],
   );
+  const selectedCharacter = resolvedOpponent.character;
+  const selectedDiff = resolvedOpponent.difficulty;
 
   const activeTimeControl = useMemo(() => {
     if (timeControlId === 'custom') {
@@ -132,7 +147,8 @@ export const PlayAIPage: React.FC = () => {
       const result: SavedGame['result'] =
         winner === 'draw' ? 'draw' : winner === 'w' ? 'white_win' : 'black_win';
       const userLabel = profile?.displayName ?? 'Khách';
-      const aiLabel = `Stockfish Cấp ${selectedDiff.level} (${selectedDiff.estimatedLabel})`;
+      const aiLabel = resolvedOpponent.opponentLabel;
+      const aiPlayerId = resolvedOpponent.opponentId;
 
       const game: SavedGame = {
         id: `ai_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -143,9 +159,9 @@ export const PlayAIPage: React.FC = () => {
         timeControlLabel: activeTimeControl.label,
         initialSeconds: activeTimeControl.initialSeconds,
         incrementSeconds: activeTimeControl.incrementSeconds,
-        whiteId: userColor === 'w' ? (firebaseUser?.uid ?? 'guest') : `stockfish_${selectedDiff.level}`,
+        whiteId: userColor === 'w' ? (firebaseUser?.uid ?? 'guest') : aiPlayerId,
         whiteName: userColor === 'w' ? userLabel : aiLabel,
-        blackId: userColor === 'b' ? (firebaseUser?.uid ?? 'guest') : `stockfish_${selectedDiff.level}`,
+        blackId: userColor === 'b' ? (firebaseUser?.uid ?? 'guest') : aiPlayerId,
         blackName: userColor === 'b' ? userLabel : aiLabel,
         userColor,
         aiLevel: selectedDiff.level,
@@ -170,7 +186,8 @@ export const PlayAIPage: React.FC = () => {
       firebaseUser?.uid,
       profile?.displayName,
       recordCompletedGame,
-      selectedDiff,
+      resolvedOpponent,
+      selectedDiff.level,
       settings.soundEnabled,
       startedAt,
       userColor,
@@ -257,6 +274,15 @@ export const PlayAIPage: React.FC = () => {
         else if (move.captured) playChessSound('capture', settings.soundEnabled);
         else playChessSound('move', settings.soundEnabled);
 
+        if (selectedCharacter) {
+          const trigger = chess.inCheck()
+            ? 'givesCheck'
+            : move.captured
+            ? 'capture'
+            : 'move';
+          setCharacterNote(pickCharacterReaction(selectedCharacter, trigger, chess.history().length));
+        }
+
         const status = evaluateChessGameStatus(chess);
         if (status.ended && status.winner && status.reason) {
           await finishGame(status.winner, status.reason);
@@ -266,6 +292,7 @@ export const PlayAIPage: React.FC = () => {
             pgn: chess.pgn(),
             userColor,
             aiLevel: selectedDiff.level,
+            characterId: selectedCharacter?.id ?? null,
             timeControlId,
             whiteTimeMs,
             blackTimeMs,
@@ -288,6 +315,7 @@ export const PlayAIPage: React.FC = () => {
       blackTimeMs,
       finishGame,
       hintsEnabled,
+      selectedCharacter,
       selectedDiff,
       settings.soundEnabled,
       startedAt,
@@ -357,12 +385,14 @@ export const PlayAIPage: React.FC = () => {
     setBlackTimeMs(initMs);
     const now = Date.now();
     setStartedAt(now);
+    setCharacterNote(selectedCharacter ? pickCharacterReaction(selectedCharacter, 'start') : '');
     setPhase('playing');
     saveActiveAiDraft({
       fen: chessRef.current.fen(),
       pgn: '',
       userColor: chosenColor,
       aiLevel: selectedDiff.level,
+      characterId: selectedCharacter?.id ?? null,
       timeControlId,
       whiteTimeMs: initMs,
       blackTimeMs: initMs,
@@ -379,6 +409,13 @@ export const PlayAIPage: React.FC = () => {
     }
   };
 
+  useEffect(() => {
+    if (searchParams.get('autostart') === '1' && !autoStartedRef.current && phase === 'setup') {
+      autoStartedRef.current = true;
+      startNewGame();
+    }
+  }, [phase, searchParams]);
+
   const resumeDraft = () => {
     if (!savedDraft || draftRestoredRef.current) return;
     draftRestoredRef.current = true;
@@ -386,6 +423,8 @@ export const PlayAIPage: React.FC = () => {
     if (savedDraft.pgn) c.loadPgn(savedDraft.pgn);
     else c.load(savedDraft.fen);
     chessRef.current = c;
+    const draftChar = getAiCharacterById(savedDraft.characterId);
+    setSelectedCharacterId(draftChar?.id ?? null);
     setSelectedLevel(savedDraft.aiLevel);
     setTimeControlId(savedDraft.timeControlId);
     setUserColor(savedDraft.userColor);
@@ -397,6 +436,7 @@ export const PlayAIPage: React.FC = () => {
     setStartedAt(savedDraft.startedAt);
     setFen(c.fen());
     setSanHistory(c.history());
+    setCharacterNote(draftChar ? pickCharacterReaction(draftChar, 'start', 0) : '');
     const hist = c.history({ verbose: true });
     const last = hist[hist.length - 1];
     setLastMove(last ? { from: last.from, to: last.to } : null);
@@ -429,8 +469,12 @@ export const PlayAIPage: React.FC = () => {
       setSanHistory(chess.history());
       setHintMove(null);
 
-      if (chess.inCheck()) playChessSound('check', settings.soundEnabled);
-      else if (move.flags.includes('k') || move.flags.includes('q')) playChessSound('castle', settings.soundEnabled);
+      if (chess.inCheck()) {
+        playChessSound('check', settings.soundEnabled);
+        if (selectedCharacter) {
+          setCharacterNote(pickCharacterReaction(selectedCharacter, 'getsChecked', chess.history().length));
+        }
+      } else if (move.flags.includes('k') || move.flags.includes('q')) playChessSound('castle', settings.soundEnabled);
       else if (move.captured) playChessSound('capture', settings.soundEnabled);
       else playChessSound('move', settings.soundEnabled);
 
@@ -504,7 +548,9 @@ export const PlayAIPage: React.FC = () => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `chesshard-ai-lv${selectedDiff.level}.pgn`;
+    a.download = selectedCharacter
+      ? `chesshard-${selectedCharacter.id}.pgn`
+      : `chesshard-ai-lv${selectedDiff.level}.pgn`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -544,7 +590,7 @@ export const PlayAIPage: React.FC = () => {
               Đấu với <span className="text-[#DDE9FA]">Stockfish</span>
             </h1>
             <p className="text-[13.5px] text-[#848E9E] max-w-xl">
-              16 cấp độ từ cơ bản đến thử thách tối thượng 4000+, vận hành trực tiếp trong trình duyệt qua Web Worker.
+              Chọn nhân vật đối thủ hoặc 16 cấp độ Stockfish từ cơ bản đến 4000+, vận hành trực tiếp trong trình duyệt qua Web Worker.
             </p>
           </div>
           {savedDraft && (
@@ -559,86 +605,141 @@ export const PlayAIPage: React.FC = () => {
         </header>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
-          {/* Difficulty Selector (16 Levels) */}
-          <div className="lg:col-span-7 space-y-5">
-            <div className="flex items-end justify-between gap-2 pb-3 border-b border-white/[0.08]">
-              <h2 className="font-display text-2xl font-semibold text-[#F2F0EC]">Chọn cấp độ</h2>
-              <span className="text-[11px] uppercase tracking-[0.16em] text-[#6E7786]">
-                Thang thử thách nội bộ
-              </span>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              {AI_LEVELS.map((lvl) => {
-                const active = selectedLevel === lvl.level;
-                return (
-                  <button
-                    key={lvl.level}
-                    type="button"
-                    onClick={() => setSelectedLevel(lvl.level)}
-                    className={`p-3.5 rounded-[6px] border text-left transition-colors min-h-[72px] ${
-                      lvl.isExtreme
-                        ? active
-                          ? 'bg-[#111722] border-[#CBB47E]'
-                          : 'bg-[#0A0E16] border-[#CBB47E]/40 hover:border-[#CBB47E]/75'
-                        : active
-                        ? 'bg-[#101A2C] border-[#4092FF]'
-                        : 'bg-[#0A0E16] border-white/[0.07] hover:border-white/[0.2]'
-                    }`}
-                  >
-                    <p
-                      className={`text-[10.5px] uppercase tracking-[0.14em] ${
-                        lvl.isExtreme ? 'text-[#CBB47E]' : 'text-[#6E7786]'
-                      }`}
-                    >
-                      Cấp {lvl.level}
-                    </p>
-                    <p
-                      className={`font-display text-xl font-semibold leading-tight mt-0.5 tabular-nums ${
-                        lvl.isExtreme ? 'text-[#F2F0EC]' : 'text-[#F2F0EC]'
-                      }`}
-                    >
-                      {lvl.estimatedLabel}
-                    </p>
-                    <p
-                      className={`text-[11px] truncate mt-0.5 ${
-                        lvl.isExtreme ? 'text-[#CBB47E]/90' : 'text-[#7D8696]'
-                      }`}
-                    >
-                      {lvl.isExtreme ? 'EXTREME' : lvl.labelVi}
-                    </p>
-                  </button>
-                );
-              })}
-            </div>
-
-            {selectedDiff.isExtreme && (
-              <div className="rounded-[6px] bg-[#0A0E16] border border-[#CBB47E]/35 p-5 space-y-2">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="text-[11px] uppercase tracking-[0.2em] text-[#CBB47E]">
-                      ChessHard Extreme
-                    </p>
-                    <p className="font-display text-xl font-semibold text-[#F2F0EC] mt-0.5">
-                      4000+ · Stockfish mở khóa toàn sức
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    aria-label="Thông tin cấp độ 4000+"
-                    onClick={() => setShowExtremeTip((v) => !v)}
-                    className="p-1.5 text-[#CBB47E] hover:text-[#F2F0EC] transition-colors"
-                  >
-                    <Info className="w-4 h-4" />
-                  </button>
-                </div>
-                <p className="text-[12.5px] text-[#8E97A6] leading-relaxed">
-                  {showExtremeTip
-                    ? EXTREME_TOOLTIP_VI
-                    : 'Không giới hạn Skill Level và UCI_Elo. Nhấn biểu tượng thông tin để xem giải thích chi tiết.'}
-                </p>
+          {/* Left column: Characters + Difficulty Selector (16 Levels) */}
+          <div className="lg:col-span-7 space-y-8">
+            {/* Character Roster */}
+            <section className="space-y-4" aria-labelledby="ai-characters-heading">
+              <div className="flex items-end justify-between gap-2 pb-3 border-b border-white/[0.08]">
+                <h2 id="ai-characters-heading" className="font-display text-2xl font-semibold text-[#F2F0EC]">
+                  Nhân vật
+                </h2>
+                <span className="text-[11px] uppercase tracking-[0.16em] text-[#6E7786]">
+                  Đối thủ đặc biệt
+                </span>
               </div>
-            )}
+
+              <div className={`grid gap-3 ${AI_CHARACTERS.length === 1 ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'}`}>
+                {AI_CHARACTERS.map((char) => {
+                  const active = selectedCharacterId === char.id;
+                  return (
+                    <button
+                      key={char.id}
+                      type="button"
+                      onClick={() => setSelectedCharacterId(char.id)}
+                      aria-pressed={active}
+                      className={`p-4 rounded-[8px] border text-left transition-colors flex items-center gap-4 min-h-[88px] ${
+                        active
+                          ? 'bg-[#101A2C] border-[#4092FF]'
+                          : 'bg-[#0A0E16] border-white/[0.08] hover:border-white/[0.22]'
+                      }`}
+                    >
+                      <AiCharacterAvatar character={char} size={60} rounded="full" active={active} />
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                          <p className="font-display text-[18px] font-semibold text-[#F2F0EC] leading-tight">
+                            {char.name}
+                          </p>
+                          <p className="text-[12px] text-[#8E97A6]">
+                            <span className="font-mono-num text-[#6BB0FF]">ELO {char.elo}</span>
+                            <span aria-hidden="true"> · </span>
+                            <span>{char.titleVi}</span>
+                          </p>
+                        </div>
+                        {AI_CHARACTERS.length === 1 && (
+                          <p className="text-[12.5px] text-[#7D8696] leading-snug line-clamp-1">
+                            {char.descriptionVi}
+                          </p>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* Stockfish 16 Levels */}
+            <section className="space-y-4" aria-labelledby="ai-levels-heading">
+              <div className="flex items-end justify-between gap-2 pb-3 border-b border-white/[0.08]">
+                <h2 id="ai-levels-heading" className="font-display text-2xl font-semibold text-[#F2F0EC]">
+                  Chọn cấp độ
+                </h2>
+                <span className="text-[11px] uppercase tracking-[0.16em] text-[#6E7786]">
+                  Thang thử thách nội bộ
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {AI_LEVELS.map((lvl) => {
+                  const active = !selectedCharacter && selectedLevel === lvl.level;
+                  return (
+                    <button
+                      key={lvl.level}
+                      type="button"
+                      onClick={() => {
+                        setSelectedCharacterId(null);
+                        setSelectedLevel(lvl.level);
+                      }}
+                      aria-pressed={active}
+                      className={`p-3.5 rounded-[6px] border text-left transition-colors min-h-[72px] ${
+                        lvl.isExtreme
+                          ? active
+                            ? 'bg-[#111722] border-[#CBB47E]'
+                            : 'bg-[#0A0E16] border-[#CBB47E]/40 hover:border-[#CBB47E]/75'
+                          : active
+                          ? 'bg-[#101A2C] border-[#4092FF]'
+                          : 'bg-[#0A0E16] border-white/[0.07] hover:border-white/[0.2]'
+                      }`}
+                    >
+                      <p
+                        className={`text-[10.5px] uppercase tracking-[0.14em] ${
+                          lvl.isExtreme ? 'text-[#CBB47E]' : 'text-[#6E7786]'
+                        }`}
+                      >
+                        Cấp {lvl.level}
+                      </p>
+                      <p className="font-display text-xl font-semibold leading-tight mt-0.5 tabular-nums text-[#F2F0EC]">
+                        {lvl.estimatedLabel}
+                      </p>
+                      <p
+                        className={`text-[11px] truncate mt-0.5 ${
+                          lvl.isExtreme ? 'text-[#CBB47E]/90' : 'text-[#7D8696]'
+                        }`}
+                      >
+                        {lvl.isExtreme ? 'EXTREME' : lvl.labelVi}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {!selectedCharacter && selectedDiff.isExtreme && (
+                <div className="rounded-[6px] bg-[#0A0E16] border border-[#CBB47E]/35 p-5 space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="text-[11px] uppercase tracking-[0.2em] text-[#CBB47E]">
+                        ChessHard Extreme
+                      </p>
+                      <p className="font-display text-xl font-semibold text-[#F2F0EC] mt-0.5">
+                        4000+ · Stockfish mở khóa toàn sức
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      aria-label="Thông tin cấp độ 4000+"
+                      onClick={() => setShowExtremeTip((v) => !v)}
+                      className="p-1.5 text-[#CBB47E] hover:text-[#F2F0EC] transition-colors"
+                    >
+                      <Info className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <p className="text-[12.5px] text-[#8E97A6] leading-relaxed">
+                    {showExtremeTip
+                      ? EXTREME_TOOLTIP_VI
+                      : 'Không giới hạn Skill Level và UCI_Elo. Nhấn biểu tượng thông tin để xem giải thích chi tiết.'}
+                  </p>
+                </div>
+              )}
+            </section>
           </div>
 
           {/* Match Options */}
@@ -646,6 +747,25 @@ export const PlayAIPage: React.FC = () => {
             <h2 className="font-display text-2xl font-semibold text-[#F2F0EC] pb-3 border-b border-white/[0.08]">
               Thiết lập ván đấu
             </h2>
+
+            {selectedCharacter && (
+              <div className="flex items-start gap-3.5 pb-5 border-b border-white/[0.08]">
+                <AiCharacterAvatar character={selectedCharacter} size={52} rounded="full" active />
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex items-baseline gap-2 flex-wrap">
+                    <p className="font-display text-[17px] font-semibold text-[#F2F0EC]">
+                      {selectedCharacter.name}
+                    </p>
+                    <span className="text-[12px] font-mono-num text-[#6BB0FF]">
+                      ELO {selectedCharacter.elo}
+                    </span>
+                  </div>
+                  <p className="text-[12.5px] text-[#8E97A6] leading-relaxed">
+                    {selectedCharacter.descriptionVi}
+                  </p>
+                </div>
+              </div>
+            )}
 
             <div className="space-y-2.5">
               <label className="text-[11px] uppercase tracking-[0.16em] text-[#7D8696]">
@@ -754,7 +874,9 @@ export const PlayAIPage: React.FC = () => {
               onClick={() => startNewGame()}
               className="ch-btn-primary w-full rounded-[6px] py-3.5 text-[13.5px] font-semibold tracking-[0.02em] min-h-[48px]"
             >
-              Bắt đầu · Cấp {selectedDiff.level} ({selectedDiff.estimatedLabel})
+              {selectedCharacter
+                ? `Bắt đầu · ${selectedCharacter.name} (${selectedCharacter.elo})`
+                : `Bắt đầu · Cấp ${selectedDiff.level} (${selectedDiff.estimatedLabel})`}
             </button>
           </div>
         </div>
@@ -772,20 +894,24 @@ export const PlayAIPage: React.FC = () => {
     return (
       <div className="flex items-center justify-between gap-3 w-full max-w-[600px]">
         <div className="min-w-0 flex items-center gap-3">
-          <div className="w-9 h-9 rounded-[6px] bg-[#0A0E16] border border-white/[0.09] flex items-center justify-center shrink-0">
-            {isUser ? (
+          {isUser ? (
+            <div className="w-9 h-9 rounded-[6px] bg-[#0A0E16] border border-white/[0.09] flex items-center justify-center shrink-0">
               <span className="font-display text-base font-semibold text-[#F2F0EC]">
                 {(profile?.displayName?.[0] ?? 'B').toUpperCase()}
               </span>
-            ) : (
+            </div>
+          ) : selectedCharacter ? (
+            <AiCharacterAvatar character={selectedCharacter} size={40} rounded="full" active={engineThinking} />
+          ) : (
+            <div className="w-9 h-9 rounded-[6px] bg-[#0A0E16] border border-white/[0.09] flex items-center justify-center shrink-0">
               <Cpu className={`w-4 h-4 ${selectedDiff.isExtreme ? 'text-[#CBB47E]' : 'text-[#6BB0FF]'}`} strokeWidth={1.6} />
-            )}
-          </div>
+            </div>
+          )}
           <div className="min-w-0">
             <p className="text-[14px] font-medium text-[#F2F0EC] truncate">
               {isUser
                 ? profile?.displayName ?? 'Bạn'
-                : `${selectedDiff.isExtreme ? 'CHESSHARD EXTREME' : `Stockfish Cấp ${selectedDiff.level}`} (${selectedDiff.estimatedLabel})`}
+                : formatAiOpponentLabel(selectedCharacter, selectedDiff)}
             </p>
             <div className="flex items-center gap-1.5 text-xs text-[#7D8696] h-4">
               <span className="tracking-tight text-sm leading-none">
@@ -876,6 +1002,20 @@ export const PlayAIPage: React.FC = () => {
         {/* Right: Move List + Controls */}
         <div className="lg:col-span-5 xl:col-span-4 space-y-4 w-full">
           <div className="bg-[#0A0E16] border border-white/[0.08] rounded-[8px] p-5 space-y-4">
+            {selectedCharacter && characterNote && (
+              <div className="flex items-start gap-3 pb-4 border-b border-white/[0.08]">
+                <AiCharacterAvatar character={selectedCharacter} size={36} rounded="full" active={engineThinking} />
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <p className="text-[12px] text-[#7D8696]">
+                    <span className="font-medium text-[#F2F0EC]">{selectedCharacter.name}</span>
+                    <span aria-hidden="true"> · </span>
+                    <span className="font-mono-num">ELO {selectedCharacter.elo}</span>
+                  </p>
+                  <p className="text-[13px] text-[#D8DCE3] leading-snug">{characterNote}</p>
+                </div>
+              </div>
+            )}
+
             <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/[0.08]">
               <div>
                 <p className="text-[10.5px] uppercase tracking-[0.16em] text-[#6E7786]">

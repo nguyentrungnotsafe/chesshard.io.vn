@@ -86,6 +86,7 @@ export interface ActiveDraftGame {
   pgn: string;
   userColor: 'w' | 'b';
   aiLevel: number;
+  characterId?: string | null;
   timeControlId: string;
   whiteTimeMs: number;
   blackTimeMs: number;

@@ -1,7 +1,9 @@
 import React from 'react';
 import { Award, BarChart3, Download, Home, RotateCcw } from 'lucide-react';
 import type { SavedGame } from '../types/chess';
+import { getAiCharacterByPlayerId, pickCharacterReaction } from '../utils/aiCharacters';
 import { TERMINATION_LABELS_VI } from '../utils/constants';
+import { AiCharacterAvatar } from './AiCharacterAvatar';
 
 interface GameResultModalProps {
   game: SavedGame;
@@ -37,6 +39,16 @@ export const GameResultModal: React.FC<GameResultModalProps> = ({
       ? `${game.blackName} (Đen)`
       : 'Hòa';
 
+  const opponentId = game.userColor === 'w' ? game.blackId : game.whiteId;
+  const aiCharacter = game.mode === 'ai' ? getAiCharacterByPlayerId(opponentId) : null;
+  const characterClosingLine = aiCharacter
+    ? pickCharacterReaction(
+        aiCharacter,
+        isDraw ? 'draw' : userWon ? 'playerWins' : 'characterWins',
+        game.moveCount,
+      )
+    : '';
+
   const mins = Math.floor(game.durationSeconds / 60);
   const secs = game.durationSeconds % 60;
 
@@ -51,11 +63,22 @@ export const GameResultModal: React.FC<GameResultModalProps> = ({
         className={`bg-[#0A0E16] border border-white/[0.1] border-t-2 ${topBorder} rounded-[8px] w-full max-w-md p-7 space-y-6`}
       >
         <div className="text-center space-y-2">
-          <Award className={`w-7 h-7 mx-auto ${accentColor}`} strokeWidth={1.5} />
+          {aiCharacter ? (
+            <div className="flex justify-center">
+              <AiCharacterAvatar character={aiCharacter} size={56} rounded="full" />
+            </div>
+          ) : (
+            <Award className={`w-7 h-7 mx-auto ${accentColor}`} strokeWidth={1.5} />
+          )}
           <h2 className={`font-display text-4xl font-semibold ${accentColor}`}>{headline}</h2>
           <p className="text-[13.5px] text-[#848E9E]">
             {TERMINATION_LABELS_VI[game.terminationReason] ?? game.terminationReason}
           </p>
+          {aiCharacter && characterClosingLine && (
+            <p className="text-[13px] text-[#B0B7C3] max-w-xs mx-auto pt-1 leading-relaxed">
+              “{characterClosingLine}”
+            </p>
+          )}
         </div>
 
         <div className="grid grid-cols-2 gap-y-4 gap-x-6 py-5 border-t border-b border-white/[0.08] text-[13.5px]">
