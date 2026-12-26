@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Chess } from 'chess.js';
-import { evaluateChessGameStatus, parsePgnToMoves, uciLineToSan, validateFen } from './chessRules';
+import { evaluateChessGameStatus, parsePgnToMoves, reconstructChessGame, uciLineToSan, validateFen } from './chessRules';
 
 test('evaluateChessGameStatus detects Fool’s Mate checkmate', () => {
   const chess = new Chess();
@@ -53,4 +53,32 @@ test('parsePgnToMoves and uciLineToSan work cleanly', () => {
   assert.deepEqual(parsed.uciMoves, ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1b5']);
   assert.equal(validateFen('invalid').valid, false);
   assert.deepEqual(uciLineToSan(new Chess().fen(), ['e2e4', 'c7c5', 'g1f3']), ['e4', 'c5', 'Nf3']);
+});
+
+test('evaluateChessGameStatus works when Black moves from a FEN after White moved first', () => {
+  const afterWhite = new Chess();
+  afterWhite.move('e4');
+  const blackBoard = new Chess(afterWhite.fen());
+  const blackMove = blackBoard.move({ from: 'e7', to: 'e5' });
+  assert.equal(blackMove.san, 'e5');
+  const status = evaluateChessGameStatus(blackBoard);
+  assert.equal(status.ended, false);
+  assert.equal(status.winner, null);
+});
+
+test('reconstructChessGame preserves full PGN and repetition count across online moves', () => {
+  const moves = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5', 'e1g1', 'g8f6', 'd2d3', 'e8g8'];
+  let fen = new Chess().fen();
+  const applied: string[] = [];
+  for (const uci of moves) {
+    const board = reconstructChessGame(applied, fen);
+    const m = board.move({ from: uci.slice(0, 2), to: uci.slice(2, 4) });
+    assert.ok(m);
+    const st = evaluateChessGameStatus(board);
+    assert.equal(st.ended, false);
+    applied.push(uci);
+    fen = board.fen();
+  }
+  const full = reconstructChessGame(applied, fen);
+  assert.match(full.pgn(), /1\. e4 e5 2\. Nf3 Nc6 3\. Bc4 Bc5 4\. O-O Nf6 5\. d3 O-O/);
 });

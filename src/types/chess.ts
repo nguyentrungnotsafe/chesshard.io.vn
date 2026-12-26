@@ -242,6 +242,15 @@ export interface OnlineRoom {
   updatedAt: number;
 }
 
+export interface RoomMessage {
+  id: string;
+  senderId: string;
+  senderName: string;
+  senderColor: PieceColor;
+  text: string;
+  createdAt: number;
+}
+
 export interface LeaderboardEntry {
   uid: string;
   username: string;

@@ -165,6 +165,15 @@ service cloud.firestore {
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
+    function isValidRoomMessage(data) {
+      return data.keys().hasAll(['senderId', 'senderName', 'senderColor', 'text', 'createdAt'])
+        && data.keys().hasOnly(['senderId', 'senderName', 'senderColor', 'text', 'createdAt'])
+        && data.senderId is string && data.senderId == request.auth.uid && data.senderId.size() <= 128
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 60
+        && data.senderColor in ['w', 'b']
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 500
+        && data.createdAt is timestamp;
+    }
     function isValidMatchmaking(data, entryId) {
       return data.keys().hasAll(['uid', 'username', 'rating', 'ranked', 'category', 'timeControlId', 'status', 'createdAt'])
         && data.keys().hasOnly(['uid', 'username', 'rating', 'ranked', 'category', 'timeControlId', 'timeControlLabel', 'initialSeconds', 'incrementSeconds', 'roomId', 'status', 'createdAt'])
@@ -379,6 +388,33 @@ service cloud.firestore {
           )
         );
       allow delete: if isValidId(roomId) && isSignedIn() && existing().hostId == request.auth.uid && existing().status == 'waiting';
+
+      // 7b. Live in-game chat messages (strictly scoped to host & guest of parent room)
+      match /messages/{messageId} {
+        allow get: if isValidId(roomId) && isValidId(messageId) && isSignedIn()
+          && (
+            get(/databases/$(database)/documents/rooms/$(roomId)).data.hostId == request.auth.uid
+            || get(/databases/$(database)/documents/rooms/$(roomId)).data.guestId == request.auth.uid
+          );
+        allow list: if isSignedIn()
+          && (
+            get(/databases/$(database)/documents/rooms/$(roomId)).data.hostId == request.auth.uid
+            || get(/databases/$(database)/documents/rooms/$(roomId)).data.guestId == request.auth.uid
+          );
+        allow create: if isValidId(roomId) && isValidId(messageId)
+          && isSignedIn()
+          && isValidRoomMessage(incoming())
+          && incoming().createdAt == request.time
+          && (
+            get(/databases/$(database)/documents/rooms/$(roomId)).data.hostId == request.auth.uid
+            || get(/databases/$(database)/documents/rooms/$(roomId)).data.guestId == request.auth.uid
+          )
+          && (
+            (incoming().senderColor == 'w' && get(/databases/$(database)/documents/rooms/$(roomId)).data.whiteId == request.auth.uid)
+            || (incoming().senderColor == 'b' && get(/databases/$(database)/documents/rooms/$(roomId)).data.blackId == request.auth.uid)
+          );
+        allow update, delete: if false;
+      }
     }
 
     // 8. Matchmaking Queue (One ticket per user UID)

@@ -1,4 +1,5 @@
 import {
+  addDoc,
   collection,
   deleteDoc,
   doc,
@@ -20,8 +21,10 @@ import type {
   LeaderboardEntry,
   MatchmakingEntry,
   OnlineRoom,
+  PieceColor,
   PublicProfile,
   RatingHistoryPoint,
+  RoomMessage,
   SavedGame,
   TimeCategory,
   UserSettings,
@@ -555,40 +558,63 @@ export async function joinRoomByCode(
       throw new Error('Không tìm thấy phòng chơi với mã này.');
     }
     const roomDoc = snap.docs[0];
-    const data = roomDoc.data();
-    if (data.hostId === guest.uid) {
-      throw new Error('Bạn không thể tự tham gia phòng do chính mình tạo.');
-    }
-    await updateDoc(doc(db, 'rooms', roomDoc.id), {
-      guestId: guest.uid,
-      guestName: guest.name.slice(0, 64),
-      guestRating: guest.rating,
-      blackId: guest.uid,
-      status: 'active',
-      lastMoveAt: Date.now(),
-      updatedAt: serverTimestamp(),
+    const roomRef = doc(db, 'rooms', roomDoc.id);
+    const now = Date.now();
+    const merged = await runTransaction(db, async (tx) => {
+      const latestSnap = await tx.get(roomRef);
+      if (!latestSnap.exists()) {
+        throw new Error('Không tìm thấy phòng chơi với mã này.');
+      }
+      const latest = latestSnap.data();
+      if (latest.hostId === guest.uid) {
+        throw new Error('Bạn không thể tự tham gia phòng do chính mình tạo.');
+      }
+      if (latest.status !== 'waiting' || latest.guestId != null) {
+        throw new Error('Phòng này đã có người tham gia.');
+      }
+      tx.update(roomRef, {
+        guestId: guest.uid,
+        guestName: guest.name.slice(0, 64),
+        guestRating: guest.rating,
+        blackId: guest.uid,
+        status: 'active',
+        lastMoveAt: now,
+        updatedAt: serverTimestamp(),
+      });
+      return {
+        ...(latest as OnlineRoom),
+        id: latestSnap.id,
+        moves: Array.isArray(latest.moves) ? latest.moves : [],
+        sanMoves: Array.isArray(latest.sanMoves) ? latest.sanMoves : [],
+        guestId: guest.uid,
+        guestName: guest.name.slice(0, 64),
+        guestRating: guest.rating,
+        blackId: guest.uid,
+        status: 'active' as const,
+        lastMoveAt: now,
+        createdAt: toMillis(latest.createdAt),
+        updatedAt: now,
+      };
     });
-    return {
-      ...(data as OnlineRoom),
-      id: roomDoc.id,
-      guestId: guest.uid,
-      guestName: guest.name,
-      guestRating: guest.rating,
-      blackId: guest.uid,
-      status: 'active',
-      lastMoveAt: Date.now(),
-      createdAt: toMillis(data.createdAt),
-      updatedAt: Date.now(),
-    };
+    return merged;
   } catch (err) {
-    if (err instanceof Error && (err.message.includes('Không tìm thấy') || err.message.includes('không thể tự'))) {
+    if (
+      err instanceof Error &&
+      (err.message.includes('Không tìm thấy') ||
+        err.message.includes('không thể tự') ||
+        err.message.includes('đã có người'))
+    ) {
       throw err;
     }
     handleFirestoreError(err, OperationType.UPDATE, `rooms/${cleanCode}`);
   }
 }
 
-export function subscribeToRoom(roomId: string, cb: (room: OnlineRoom | null) => void): Unsubscribe {
+export function subscribeToRoom(
+  roomId: string,
+  cb: (room: OnlineRoom | null) => void,
+  onError?: (err: Error) => void,
+): Unsubscribe {
   return onSnapshot(
     doc(db, 'rooms', roomId),
     (snap) => {
@@ -600,12 +626,18 @@ export function subscribeToRoom(roomId: string, cb: (room: OnlineRoom | null) =>
       cb({
         ...(d as OnlineRoom),
         id: snap.id,
+        moves: Array.isArray(d.moves) ? d.moves : [],
+        sanMoves: Array.isArray(d.sanMoves) ? d.sanMoves : [],
+        whiteTimeMs: Number.isFinite(Number(d.whiteTimeMs)) ? Number(d.whiteTimeMs) : 0,
+        blackTimeMs: Number.isFinite(Number(d.blackTimeMs)) ? Number(d.blackTimeMs) : 0,
+        lastMoveAt: toMillis(d.lastMoveAt),
         createdAt: toMillis(d.createdAt),
         updatedAt: toMillis(d.updatedAt),
       });
     },
     (err) => {
-      handleFirestoreError(err, OperationType.GET, `rooms/${roomId}`);
+      console.error('Room snapshot error:', err.message);
+      onError?.(err);
     },
   );
 }
@@ -619,6 +651,62 @@ export async function pushRoomUpdate(roomId: string, updates: Partial<OnlineRoom
     });
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+export function subscribeToRoomMessages(
+  roomId: string,
+  cb: (messages: RoomMessage[]) => void,
+  onError?: (err: Error) => void,
+): Unsubscribe {
+  const q = query(
+    collection(db, 'rooms', roomId, 'messages'),
+    orderBy('createdAt', 'asc'),
+    limit(100),
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const list: RoomMessage[] = snap.docs.map((d) => {
+        const data = d.data();
+        return {
+          id: d.id,
+          senderId: String(data.senderId ?? ''),
+          senderName: String(data.senderName ?? 'Kỳ thủ'),
+          senderColor: data.senderColor === 'b' ? 'b' : 'w',
+          text: String(data.text ?? ''),
+          createdAt: toMillis(data.createdAt),
+        };
+      });
+      cb(list);
+    },
+    (err) => {
+      console.error('Room chat snapshot error:', err.message);
+      onError?.(err);
+    },
+  );
+}
+
+export async function sendRoomMessage(params: {
+  roomId: string;
+  senderId: string;
+  senderName: string;
+  senderColor: PieceColor;
+  text: string;
+}): Promise<void> {
+  const cleanText = params.text.trim().slice(0, 500);
+  if (!cleanText) return;
+  const path = `rooms/${params.roomId}/messages`;
+  try {
+    await addDoc(collection(db, 'rooms', params.roomId, 'messages'), {
+      senderId: params.senderId,
+      senderName: (params.senderName.trim() || 'Kỳ thủ').slice(0, 60),
+      senderColor: params.senderColor,
+      text: cleanText,
+      createdAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, path);
   }
 }
 
@@ -659,27 +747,46 @@ export async function findAndJoinOpenWaitingRoom(params: {
       if (data.hostId === params.uid) continue;
       if (data.category !== params.category) continue;
       if (Boolean(data.ranked) !== Boolean(params.ranked)) continue;
-      await updateDoc(doc(db, 'rooms', roomDoc.id), {
-        guestId: params.uid,
-        guestName: params.name.slice(0, 64),
-        guestRating: params.rating,
-        blackId: params.uid,
-        status: 'active',
-        lastMoveAt: Date.now(),
-        updatedAt: serverTimestamp(),
-      });
-      return {
-        ...(data as OnlineRoom),
-        id: roomDoc.id,
-        guestId: params.uid,
-        guestName: params.name,
-        guestRating: params.rating,
-        blackId: params.uid,
-        status: 'active',
-        lastMoveAt: Date.now(),
-        createdAt: toMillis(data.createdAt),
-        updatedAt: Date.now(),
-      };
+      if (data.guestId != null) continue;
+      const roomRef = doc(db, 'rooms', roomDoc.id);
+      const now = Date.now();
+      try {
+        const joined = await runTransaction(db, async (tx) => {
+          const latestSnap = await tx.get(roomRef);
+          if (!latestSnap.exists()) return null;
+          const latest = latestSnap.data();
+          if (latest.status !== 'waiting' || latest.guestId != null || latest.hostId === params.uid) {
+            return null;
+          }
+          tx.update(roomRef, {
+            guestId: params.uid,
+            guestName: params.name.slice(0, 64),
+            guestRating: params.rating,
+            blackId: params.uid,
+            status: 'active',
+            lastMoveAt: now,
+            updatedAt: serverTimestamp(),
+          });
+          return {
+            ...(latest as OnlineRoom),
+            id: latestSnap.id,
+            moves: Array.isArray(latest.moves) ? latest.moves : [],
+            sanMoves: Array.isArray(latest.sanMoves) ? latest.sanMoves : [],
+            guestId: params.uid,
+            guestName: params.name.slice(0, 64),
+            guestRating: params.rating,
+            blackId: params.uid,
+            status: 'active' as const,
+            lastMoveAt: now,
+            createdAt: toMillis(latest.createdAt),
+            updatedAt: now,
+          };
+        });
+        if (joined) return joined;
+      } catch {
+        // Room was likely taken by another player concurrently; keep searching
+        continue;
+      }
     }
     return null;
   } catch {

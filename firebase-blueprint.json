@@ -181,6 +181,19 @@
       },
       "required": ["code", "hostId", "hostName", "hostRating", "whiteId", "ranked", "category", "status", "fen", "turn", "result", "createdAt", "updatedAt"]
     },
+    "RoomMessage": {
+      "title": "RoomMessage",
+      "description": "Real-time chat message sent between the two players inside an online chess room.",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "senderColor": { "type": "string", "enum": ["w", "b"] },
+        "text": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "createdAt": { "type": "object" }
+      },
+      "required": ["senderId", "senderName", "senderColor", "text", "createdAt"]
+    },
     "LeaderboardEntry": {
       "title": "LeaderboardEntry",
       "description": "Server-maintained global leaderboard entry (read-only for clients).",
@@ -286,6 +299,10 @@
     "/rooms/{roomId}": {
       "schema": { "$ref": "OnlineRoom" },
       "description": "Real-time multiplayer chess rooms."
+    },
+    "/rooms/{roomId}/messages/{messageId}": {
+      "schema": { "$ref": "RoomMessage" },
+      "description": "Live in-game chat messages isolated to the two players in a room."
     },
     "/matchmaking/{entryId}": {
       "schema": { "$ref": "MatchmakingEntry" },

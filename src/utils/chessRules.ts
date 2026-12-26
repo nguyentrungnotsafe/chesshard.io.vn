@@ -72,19 +72,68 @@ export function evaluateChessGameStatus(chess: Chess): GameEndStatus {
 
 export function countCurrentPositionRepetitions(chess: Chess): number {
   const history = chess.history({ verbose: true });
-  const temp = new Chess();
-  const counts = new Map<string, number>();
-
   const normalizeKey = (fen: string) => fen.split(' ').slice(0, 4).join(' ');
+  const currentKey = normalizeKey(chess.fen());
+
+  if (history.length === 0) {
+    return 1;
+  }
+
+  const counts = new Map<string, number>();
+  const initialFen = history[0].before || chess.header().FEN || new Chess().fen();
+
+  let temp: Chess;
+  try {
+    temp = new Chess(initialFen);
+  } catch {
+    return 1;
+  }
+
   counts.set(normalizeKey(temp.fen()), 1);
 
   for (const m of history) {
-    temp.move(m);
-    const key = normalizeKey(temp.fen());
-    counts.set(key, (counts.get(key) ?? 0) + 1);
+    try {
+      const applied = temp.move({
+        from: m.from,
+        to: m.to,
+        promotion: m.promotion,
+      });
+      if (!applied) break;
+      const key = normalizeKey(temp.fen());
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    } catch {
+      break;
+    }
   }
 
-  return counts.get(normalizeKey(chess.fen())) ?? 1;
+  return counts.get(currentKey) ?? 1;
+}
+
+/**
+ * Reconstructs a Chess instance with complete history from UCI moves so PGN
+ * export and repetition rules remain accurate for both White and Black moves.
+ */
+export function reconstructChessGame(uciMoves: string[] | undefined, fallbackFen: string): Chess {
+  if (uciMoves && uciMoves.length > 0) {
+    try {
+      const replay = new Chess();
+      for (const uci of uciMoves) {
+        if (!uci || uci.length < 4) throw new Error('Invalid UCI move');
+        const move = replay.move({
+          from: uci.slice(0, 2),
+          to: uci.slice(2, 4),
+          promotion: uci.length > 4 ? uci[4] : undefined,
+        });
+        if (!move) throw new Error('Illegal replay move');
+      }
+      if (!fallbackFen || replay.fen().split(' ').slice(0, 4).join(' ') === fallbackFen.split(' ').slice(0, 4).join(' ')) {
+        return replay;
+      }
+    } catch {
+      // Fallback to loading FEN directly if move list was incomplete or from a custom position
+    }
+  }
+  return new Chess(fallbackFen);
 }
 
 export function validateFen(fen: string): { valid: boolean; error?: string } {

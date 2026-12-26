@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Chess } from 'chess.js';
-import { Copy, Flag, Handshake, ShieldAlert, Swords } from 'lucide-react';
+import { Copy, Flag, Handshake, ListOrdered, MessageSquare, Send, ShieldAlert, Swords } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import {
   createOnlineRoom,
@@ -10,14 +10,30 @@ import {
   joinRoomByCode,
   leaveMatchmaking,
   pushRoomUpdate,
+  sendRoomMessage,
   subscribeToRoom,
+  subscribeToRoomMessages,
 } from '../services/database';
-import type { OnlineRoom, PieceColor, PieceType, SavedGame } from '../types/chess';
+import type { OnlineRoom, PieceColor, PieceType, RoomMessage, SavedGame } from '../types/chess';
 import { TERMINATION_LABELS_VI, TIME_CONTROLS } from '../utils/constants';
-import { evaluateChessGameStatus } from '../utils/chessRules';
+import { evaluateChessGameStatus, reconstructChessGame } from '../utils/chessRules';
 import { classifyMoveSoundKind, formatClock, playChessSound, preloadChessSounds } from '../utils/sound';
 import { Chessboard } from '../components/Chessboard';
 import { GameResultModal } from '../components/GameResultModal';
+
+const QUICK_CHAT_PHRASES = ['Chào bạn!', 'Chúc may mắn!', 'Nước hay!', 'Cảm ơn nhé!'];
+
+function getLastMoveFromUciList(moves?: string[]): { from: string; to: string } | null {
+  if (!moves || moves.length === 0) return null;
+  const last = moves[moves.length - 1];
+  if (!last || last.length < 4) return null;
+  return { from: last.slice(0, 2), to: last.slice(2, 4) };
+}
+
+function getFenTurn(fen: string, fallback: PieceColor): PieceColor {
+  const part = fen.split(' ')[1];
+  return part === 'w' || part === 'b' ? part : fallback;
+}
 
 export const PlayOnlinePage: React.FC = () => {
   const { firebaseUser, profile, settings, recordCompletedGame, showToast } = useApp();
@@ -33,8 +49,47 @@ export const PlayOnlinePage: React.FC = () => {
   const [completedGame, setCompletedGame] = useState<SavedGame | null>(null);
   const [whiteClockMs, setWhiteClockMs] = useState(300000);
   const [blackClockMs, setBlackClockMs] = useState(300000);
+  const [panelTab, setPanelTab] = useState<'moves' | 'chat'>('moves');
+  const [chatMessages, setChatMessages] = useState<RoomMessage[]>([]);
+  const [chatInput, setChatInput] = useState('');
+  const [sendingChat, setSendingChat] = useState(false);
+  const [unreadChat, setUnreadChat] = useState(0);
+
   const savedEndRef = useRef<string | null>(null);
+  const movingRef = useRef(false);
+  const panelTabRef = useRef<'moves' | 'chat'>('moves');
+  const chatEndRef = useRef<HTMLDivElement | null>(null);
+  const lastChatCountRef = useRef<{ roomId: string; count: number }>({ roomId: '', count: 0 });
+  const recordCompletedGameRef = useRef(recordCompletedGame);
+  const soundEnabledRef = useRef(settings.soundEnabled);
+  const showToastRef = useRef(showToast);
   const lastRoomSoundRef = useRef<{ roomId: string; moveCount: number; finished: boolean } | null>(null);
+
+  useEffect(() => {
+    recordCompletedGameRef.current = recordCompletedGame;
+  }, [recordCompletedGame]);
+
+  useEffect(() => {
+    soundEnabledRef.current = settings.soundEnabled;
+  }, [settings.soundEnabled]);
+
+  useEffect(() => {
+    showToastRef.current = showToast;
+  }, [showToast]);
+
+  useEffect(() => {
+    panelTabRef.current = panelTab;
+    if (panelTab === 'chat') {
+      setUnreadChat(0);
+      chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    }
+  }, [panelTab]);
+
+  useEffect(() => {
+    if (panelTab === 'chat') {
+      chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    }
+  }, [chatMessages.length, panelTab]);
 
   const selectedTime = useMemo(
     () => TIME_CONTROLS.find((t) => t.id === timeControlId) ?? TIME_CONTROLS[5],
@@ -47,77 +102,113 @@ export const PlayOnlinePage: React.FC = () => {
     }
   }, [settings.soundEnabled]);
 
-  // Subscribe live to active room via Firestore onSnapshot
+  // Subscribe live to active room via Firestore onSnapshot (stable across profile/settings updates)
+  const activeRoomId = activeRoom?.id ?? null;
+  const currentUid = firebaseUser?.uid ?? null;
+
   useEffect(() => {
-    if (!activeRoom?.id) return;
-    const unsub = subscribeToRoom(activeRoom.id, (room) => {
-      if (!room) return;
-      const moveCount = room.sanMoves?.length ?? 0;
-      const isFinished = room.status === 'finished';
-      const prevSound = lastRoomSoundRef.current;
+    if (!activeRoomId) return;
+    const unsub = subscribeToRoom(
+      activeRoomId,
+      (room) => {
+        if (!room) return;
+        const moveCount = room.sanMoves?.length ?? 0;
+        const isFinished = room.status === 'finished';
+        const prevSound = lastRoomSoundRef.current;
 
-      if (!prevSound || prevSound.roomId !== room.id) {
-        lastRoomSoundRef.current = { roomId: room.id, moveCount, finished: isFinished };
-      } else {
-        if (isFinished && !prevSound.finished) {
-          playChessSound('gameover', settings.soundEnabled);
-        } else if (moveCount > prevSound.moveCount && firebaseUser) {
-          const myColor: PieceColor = room.whiteId === firebaseUser.uid ? 'w' : 'b';
-          // After opponent moves, it becomes my turn again (my own move already played locally)
-          if (room.turn === myColor) {
-            const latestSan = room.sanMoves?.[moveCount - 1];
-            let inCheck = false;
-            try {
-              inCheck = new Chess(room.fen).inCheck();
-            } catch {
-              inCheck = false;
+        if (!prevSound || prevSound.roomId !== room.id) {
+          lastRoomSoundRef.current = { roomId: room.id, moveCount, finished: isFinished };
+        } else {
+          if (isFinished && !prevSound.finished) {
+            playChessSound('gameover', soundEnabledRef.current);
+          } else if (moveCount > prevSound.moveCount && currentUid) {
+            const myColor: PieceColor = room.whiteId === currentUid ? 'w' : 'b';
+            const roomTurn = getFenTurn(room.fen, room.turn);
+            if (roomTurn === myColor) {
+              const latestSan = room.sanMoves?.[moveCount - 1];
+              let inCheck = false;
+              try {
+                inCheck = new Chess(room.fen).inCheck();
+              } catch {
+                inCheck = false;
+              }
+              playChessSound(
+                classifyMoveSoundKind({ san: latestSan, inCheck }),
+                soundEnabledRef.current,
+              );
             }
-            playChessSound(
-              classifyMoveSoundKind({ san: latestSan, inCheck }),
-              settings.soundEnabled,
-            );
           }
+          lastRoomSoundRef.current = { roomId: room.id, moveCount, finished: isFinished };
         }
-        lastRoomSoundRef.current = { roomId: room.id, moveCount, finished: isFinished };
-      }
 
-      setActiveRoom(room);
-      setWhiteClockMs(room.whiteTimeMs);
-      setBlackClockMs(room.blackTimeMs);
-      if (room.status === 'finished' && savedEndRef.current !== room.id && firebaseUser) {
-        savedEndRef.current = room.id;
-        const myColor: PieceColor = room.whiteId === firebaseUser.uid ? 'w' : 'b';
-        const game: SavedGame = {
-          id: `online_${room.id}`,
-          ownerId: firebaseUser.uid,
-          mode: room.ranked ? 'online_ranked' : 'online_casual',
-          ranked: room.ranked,
-          category: room.category,
-          timeControlLabel: room.timeControlLabel,
-          initialSeconds: room.initialSeconds,
-          incrementSeconds: room.incrementSeconds,
-          whiteId: room.whiteId,
-          whiteName: room.hostName,
-          blackId: room.blackId || 'opponent',
-          blackName: room.guestName || 'Đối thủ',
-          userColor: myColor,
-          result: room.result,
-          terminationReason: room.terminationReason ?? 'resignation',
-          initialFen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
-          finalFen: room.fen,
-          pgn: room.pgn,
-          moves: [],
-          moveCount: Math.ceil((room.sanMoves?.length ?? 0) / 2),
-          durationSeconds: Math.max(1, Math.round((Date.now() - room.createdAt) / 1000)),
-          hasAnalysis: false,
-          createdAt: Date.now(),
-        };
-        setCompletedGame(game);
-        recordCompletedGame(game).catch(() => {});
+        setActiveRoom(room);
+        setWhiteClockMs(room.whiteTimeMs);
+        setBlackClockMs(room.blackTimeMs);
+
+        if (room.status === 'finished' && savedEndRef.current !== room.id && currentUid) {
+          savedEndRef.current = room.id;
+          const myColor: PieceColor = room.whiteId === currentUid ? 'w' : 'b';
+          const game: SavedGame = {
+            id: `online_${room.id}`,
+            ownerId: currentUid,
+            mode: room.ranked ? 'online_ranked' : 'online_casual',
+            ranked: room.ranked,
+            category: room.category,
+            timeControlLabel: room.timeControlLabel,
+            initialSeconds: room.initialSeconds,
+            incrementSeconds: room.incrementSeconds,
+            whiteId: room.whiteId,
+            whiteName: room.hostName,
+            blackId: room.blackId || 'opponent',
+            blackName: room.guestName || 'Đối thủ',
+            userColor: myColor,
+            result: room.result,
+            terminationReason: room.terminationReason ?? 'resignation',
+            initialFen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+            finalFen: room.fen,
+            pgn: room.pgn,
+            moves: [],
+            moveCount: Math.ceil((room.sanMoves?.length ?? 0) / 2),
+            durationSeconds: Math.max(1, Math.round((Date.now() - room.createdAt) / 1000)),
+            hasAnalysis: false,
+            createdAt: Date.now(),
+          };
+          setCompletedGame(game);
+          recordCompletedGameRef.current(game).catch(() => {});
+        }
+      },
+      () => {
+        showToastRef.current('Kết nối phòng đấu tạm gián đoạn. Đang thử đồng bộ lại…', 'error');
+      },
+    );
+    return () => unsub();
+  }, [activeRoomId, currentUid]);
+
+  // Subscribe live to in-game room chat messages
+  useEffect(() => {
+    if (!activeRoomId || !currentUid) {
+      setChatMessages([]);
+      setUnreadChat(0);
+      lastChatCountRef.current = { roomId: '', count: 0 };
+      return;
+    }
+    setChatMessages([]);
+    setUnreadChat(0);
+    lastChatCountRef.current = { roomId: activeRoomId, count: 0 };
+
+    const unsub = subscribeToRoomMessages(activeRoomId, (msgs) => {
+      const prev = lastChatCountRef.current;
+      if (prev.roomId === activeRoomId && msgs.length > prev.count && panelTabRef.current !== 'chat') {
+        const incomingNew = msgs.slice(prev.count).filter((m) => m.senderId !== currentUid).length;
+        if (incomingNew > 0) {
+          setUnreadChat((u) => u + incomingNew);
+        }
       }
+      lastChatCountRef.current = { roomId: activeRoomId, count: msgs.length };
+      setChatMessages(msgs);
     });
     return () => unsub();
-  }, [activeRoom?.id, firebaseUser, recordCompletedGame, settings.soundEnabled]);
+  }, [activeRoomId, currentUid]);
 
   // Synchronized clock ticks anchored to server/room lastMoveAt
   useEffect(() => {
@@ -260,25 +351,80 @@ export const PlayOnlinePage: React.FC = () => {
   };
 
   const handleOnlineMove = async ({ from, to, promotion }: { from: string; to: string; promotion?: PieceType }) => {
-    if (!activeRoom || activeRoom.status !== 'active') return false;
+    if (!activeRoom || activeRoom.status !== 'active' || movingRef.current) return false;
     const myColor: PieceColor = activeRoom.whiteId === firebaseUser.uid ? 'w' : 'b';
-    if (activeRoom.turn !== myColor) return false;
+    const currentTurn = getFenTurn(activeRoom.fen, activeRoom.turn);
+    if (currentTurn !== myColor) return false;
 
-    const chess = new Chess(activeRoom.fen);
-    const move = chess.move({ from, to, promotion });
+    const prevRoom = activeRoom;
+    let chess: Chess;
+    try {
+      chess = reconstructChessGame(activeRoom.moves, activeRoom.fen);
+    } catch {
+      showToast('Không thể đọc trạng thái bàn cờ. Đang đồng bộ lại…', 'error');
+      return false;
+    }
+
+    let move;
+    try {
+      move = chess.move({ from, to, ...(promotion ? { promotion } : {}) });
+    } catch {
+      return false;
+    }
     if (!move) return false;
 
+    let st;
+    try {
+      st = evaluateChessGameStatus(chess);
+    } catch {
+      st = {
+        ended: chess.isGameOver(),
+        winner: chess.isCheckmate() ? (chess.turn() === 'w' ? 'b' : 'w') : chess.isGameOver() ? 'draw' : null,
+        reason: chess.isCheckmate() ? 'checkmate' : chess.isStalemate() ? 'stalemate' : null,
+      } as const;
+    }
+
     const now = Date.now();
-    const elapsed = Math.max(0, now - activeRoom.lastMoveAt);
-    let nextW = activeRoom.whiteTimeMs;
-    let nextB = activeRoom.blackTimeMs;
-    if (activeRoom.initialSeconds > 0) {
-      const incMs = activeRoom.incrementSeconds * 1000;
+    const safeLastMoveAt = Number.isFinite(activeRoom.lastMoveAt) ? activeRoom.lastMoveAt : now;
+    const elapsed = Math.max(0, now - safeLastMoveAt);
+    const safeInitial = Number.isFinite(activeRoom.initialSeconds) ? activeRoom.initialSeconds : 0;
+    const safeInc = Number.isFinite(activeRoom.incrementSeconds) ? activeRoom.incrementSeconds : 0;
+    let nextW = Math.max(0, Math.round(Number.isFinite(activeRoom.whiteTimeMs) ? activeRoom.whiteTimeMs : 0));
+    let nextB = Math.max(0, Math.round(Number.isFinite(activeRoom.blackTimeMs) ? activeRoom.blackTimeMs : 0));
+    if (safeInitial > 0) {
+      const incMs = safeInc * 1000;
       if (myColor === 'w') nextW = Math.max(0, nextW - elapsed) + incMs;
       else nextB = Math.max(0, nextB - elapsed) + incMs;
     }
 
-    const st = evaluateChessGameStatus(chess);
+    const nextUci = `${from}${to}${move.promotion ?? promotion ?? ''}`;
+    const patch: Partial<OnlineRoom> = {
+      fen: chess.fen(),
+      pgn: chess.pgn(),
+      moves: [...(activeRoom.moves ?? []), nextUci],
+      sanMoves: [...(activeRoom.sanMoves ?? []), move.san],
+      turn: chess.turn(),
+      whiteTimeMs: nextW,
+      blackTimeMs: nextB,
+      lastMoveAt: now,
+      status: st.ended ? 'finished' : 'active',
+      result: st.ended
+        ? st.winner === 'draw'
+          ? 'draw'
+          : st.winner === 'w'
+          ? 'white_win'
+          : 'black_win'
+        : 'ongoing',
+      terminationReason: st.ended ? st.reason : null,
+      drawOfferBy: null,
+    };
+
+    movingRef.current = true;
+    // Optimistically update local board so both White & Black feel instant responsiveness
+    setActiveRoom({ ...activeRoom, ...patch });
+    setWhiteClockMs(nextW);
+    setBlackClockMs(nextB);
+
     playChessSound(
       classifyMoveSoundKind({
         inCheck: chess.inCheck(),
@@ -289,26 +435,48 @@ export const PlayOnlinePage: React.FC = () => {
       settings.soundEnabled,
     );
 
-    await pushRoomUpdate(activeRoom.id, {
-      fen: chess.fen(),
-      pgn: chess.pgn(),
-      moves: [...(activeRoom.moves ?? []), `${from}${to}${promotion ?? ''}`],
-      sanMoves: [...(activeRoom.sanMoves ?? []), move.san],
-      turn: chess.turn(),
-      whiteTimeMs: nextW,
-      blackTimeMs: nextB,
-      lastMoveAt: now,
-      status: st.ended ? 'finished' : 'active',
-      result: st.ended ? (st.winner === 'draw' ? 'draw' : st.winner === 'w' ? 'white_win' : 'black_win') : 'ongoing',
-      terminationReason: st.ended ? st.reason : null,
-      drawOfferBy: null,
-    });
-    return true;
+    try {
+      await pushRoomUpdate(activeRoom.id, patch);
+      return true;
+    } catch {
+      setActiveRoom(prevRoom);
+      setWhiteClockMs(prevRoom.whiteTimeMs);
+      setBlackClockMs(prevRoom.blackTimeMs);
+      showToast('Không gửi được nước đi lên máy chủ. Vui lòng thử lại.', 'error');
+      return false;
+    } finally {
+      movingRef.current = false;
+    }
+  };
+
+  const handleSendChat = async (overrideText?: string) => {
+    if (!activeRoom || !firebaseUser || sendingChat) return;
+    const text = (overrideText ?? chatInput).trim();
+    if (!text) return;
+    const myColor: PieceColor = activeRoom.whiteId === firebaseUser.uid ? 'w' : 'b';
+    setSendingChat(true);
+    if (!overrideText) setChatInput('');
+    try {
+      await sendRoomMessage({
+        roomId: activeRoom.id,
+        senderId: firebaseUser.uid,
+        senderName: profile?.displayName ?? firebaseUser.displayName ?? 'Kỳ thủ',
+        senderColor: myColor,
+        text,
+      });
+    } catch {
+      if (!overrideText) setChatInput(text);
+      showToast('Không gửi được tin nhắn. Vui lòng thử lại.', 'error');
+    } finally {
+      setSendingChat(false);
+    }
   };
 
   if (activeRoom) {
     const myColor: PieceColor = activeRoom.whiteId === firebaseUser.uid ? 'w' : 'b';
-    const isWhiteTurn = activeRoom.turn === 'w';
+    const currentTurn = getFenTurn(activeRoom.fen, activeRoom.turn);
+    const isWhiteTurn = currentTurn === 'w';
+    const lastMove = getLastMoveFromUciList(activeRoom.moves);
 
     return (
       <div className="space-y-4">
@@ -363,8 +531,9 @@ export const PlayOnlinePage: React.FC = () => {
             <Chessboard
               fen={activeRoom.fen}
               orientation={myColor}
-              interactive={activeRoom.status === 'active' && activeRoom.turn === myColor}
+              interactive={activeRoom.status === 'active' && currentTurn === myColor}
               allowedColors={[myColor]}
+              lastMove={lastMove}
               boardTheme={settings.boardTheme}
               pieceStyle={settings.pieceStyle}
               showCoordinates={settings.showCoordinates}
@@ -429,20 +598,127 @@ export const PlayOnlinePage: React.FC = () => {
               </div>
             )}
 
-            <div className="h-44 overflow-y-auto ch-scroll rounded-xl bg-[#0B1120] border border-[#1E293B] p-3 font-mono-num text-xs">
-              {(activeRoom.sanMoves?.length ?? 0) === 0 ? (
-                <p className="text-[#94A3B8] text-center py-6">Chưa có nước đi</p>
-              ) : (
-                <div className="grid grid-cols-2 gap-1">
-                  {activeRoom.sanMoves.map((m, i) => (
-                    <div key={i} className="text-[#CBD5E1]">
-                      <span className="text-[#64748B] mr-1">{i % 2 === 0 ? `${Math.floor(i / 2) + 1}.` : ''}</span>
-                      {m}
-                    </div>
+            {/* Tabs: Biên bản / Trò chuyện */}
+            <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#0B1120] border border-[#1E293B]">
+              <button
+                type="button"
+                onClick={() => setPanelTab('moves')}
+                className={`py-1.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                  panelTab === 'moves'
+                    ? 'bg-[#1D72F3] text-white'
+                    : 'text-[#94A3B8] hover:text-white'
+                }`}
+              >
+                <ListOrdered className="w-3.5 h-3.5" />
+                Biên bản
+              </button>
+              <button
+                type="button"
+                onClick={() => setPanelTab('chat')}
+                className={`py-1.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer relative ${
+                  panelTab === 'chat'
+                    ? 'bg-[#1D72F3] text-white'
+                    : 'text-[#94A3B8] hover:text-white'
+                }`}
+              >
+                <MessageSquare className="w-3.5 h-3.5" />
+                Trò chuyện
+                {unreadChat > 0 && panelTab !== 'chat' && (
+                  <span className="ml-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#EF4444] text-white text-[10px] font-bold flex items-center justify-center">
+                    {unreadChat > 9 ? '9+' : unreadChat}
+                  </span>
+                )}
+              </button>
+            </div>
+
+            {panelTab === 'moves' ? (
+              <div className="h-56 lg:h-[min(320px,calc(100dvh-310px))] overflow-y-auto ch-scroll rounded-xl bg-[#0B1120] border border-[#1E293B] p-3 font-mono-num text-xs">
+                {(activeRoom.sanMoves?.length ?? 0) === 0 ? (
+                  <p className="text-[#94A3B8] text-center py-6">Chưa có nước đi</p>
+                ) : (
+                  <div className="grid grid-cols-2 gap-1">
+                    {activeRoom.sanMoves.map((m, i) => (
+                      <div key={i} className="text-[#CBD5E1]">
+                        <span className="text-[#64748B] mr-1">{i % 2 === 0 ? `${Math.floor(i / 2) + 1}.` : ''}</span>
+                        {m}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="flex flex-col h-56 lg:h-[min(320px,calc(100dvh-310px))] rounded-xl bg-[#0B1120] border border-[#1E293B] overflow-hidden">
+                <div className="flex-1 overflow-y-auto ch-scroll p-3 space-y-2">
+                  {chatMessages.length === 0 ? (
+                    <p className="text-xs text-[#64748B] text-center py-6">
+                      Chưa có tin nhắn. Hãy gửi lời chào tới đối thủ!
+                    </p>
+                  ) : (
+                    chatMessages.map((msg) => {
+                      const isMine = msg.senderId === firebaseUser.uid;
+                      return (
+                        <div key={msg.id} className={`flex flex-col ${isMine ? 'items-end' : 'items-start'}`}>
+                          <span className="text-[10px] text-[#64748B] mb-0.5 px-1">
+                            {isMine ? 'Bạn' : msg.senderName} · {msg.senderColor === 'w' ? 'Trắng' : 'Đen'}
+                          </span>
+                          <div
+                            className={`max-w-[85%] rounded-xl px-2.5 py-1.5 text-xs leading-relaxed break-words ${
+                              isMine
+                                ? 'bg-[#1D72F3] text-white'
+                                : 'bg-[#141C2E] border border-white/[0.08] text-[#E6E4DF]'
+                            }`}
+                          >
+                            {msg.text}
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                  <div ref={chatEndRef} />
+                </div>
+
+                {/* Quick chat suggestions */}
+                <div className="flex items-center gap-1 px-2 py-1.5 border-t border-white/[0.06] overflow-x-auto ch-scroll">
+                  {QUICK_CHAT_PHRASES.map((phrase) => (
+                    <button
+                      key={phrase}
+                      type="button"
+                      disabled={sendingChat}
+                      onClick={() => void handleSendChat(phrase)}
+                      className="text-[10.5px] px-2 py-1 rounded-md border border-white/[0.1] bg-[#0F172A] text-[#CBD5E1] hover:border-[#4092FF] hover:text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      {phrase}
+                    </button>
                   ))}
                 </div>
-              )}
-            </div>
+
+                {/* Chat input */}
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void handleSendChat();
+                  }}
+                  className="flex items-center gap-1.5 p-2 border-t border-white/[0.08] bg-[#090E1A]"
+                >
+                  <input
+                    type="text"
+                    value={chatInput}
+                    onChange={(e) => setChatInput(e.target.value)}
+                    maxLength={500}
+                    placeholder="Nhắn tin cho đối thủ…"
+                    className="flex-1 min-w-0 bg-[#0F172A] border border-white/[0.1] rounded-lg px-2.5 py-1.5 text-xs text-[#F2F0EC] placeholder-[#64748B] focus:outline-none focus:border-[#4092FF]"
+                  />
+                  <button
+                    type="submit"
+                    disabled={sendingChat || !chatInput.trim()}
+                    aria-label="Gửi tin nhắn"
+                    className="p-2 rounded-lg bg-[#1D72F3] text-white hover:bg-[#3B82F6] disabled:opacity-40 transition-colors cursor-pointer shrink-0"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                  </button>
+                </form>
+              </div>
+            )}
 
             {activeRoom.status === 'active' && (
               <div className="grid grid-cols-2 gap-2">
