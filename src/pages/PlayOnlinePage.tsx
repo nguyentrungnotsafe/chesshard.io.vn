@@ -351,7 +351,7 @@ export const PlayOnlinePage: React.FC = () => {
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           <div className="lg:col-span-8 flex flex-col items-center gap-3">
-            <div className="w-full max-w-[600px] flex items-center justify-between px-1">
+            <div className="ch-board-fit flex items-center justify-between px-1">
               <span className="text-sm font-semibold text-[#F8FAFC]">
                 {myColor === 'w' ? activeRoom.guestName ?? 'Đang chờ...' : activeRoom.hostName}
               </span>
@@ -377,7 +377,7 @@ export const PlayOnlinePage: React.FC = () => {
               }}
             />
 
-            <div className="w-full max-w-[600px] flex items-center justify-between px-1">
+            <div className="ch-board-fit flex items-center justify-between px-1">
               <span className="text-sm font-semibold text-[#F8FAFC]">
                 {profile?.displayName ?? 'Bạn'} ({myColor === 'w' ? 'Trắng' : 'Đen'})
               </span>

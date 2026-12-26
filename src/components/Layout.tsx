@@ -58,7 +58,7 @@ export const Layout: React.FC = () => {
         to={item.to}
         end={item.end}
         className={({ isActive }) =>
-          `group relative flex items-center gap-3 px-3 py-2 text-[13.5px] transition-colors whitespace-nowrap min-h-[40px] ${
+          `group relative flex items-center gap-3 px-3 py-1 text-[13px] transition-colors whitespace-nowrap min-h-[30px] ${
             isActive
               ? 'text-[#F2F0EC] font-medium'
               : 'text-[#848D9C] hover:text-[#E2E0DA] font-normal'
@@ -88,30 +88,30 @@ export const Layout: React.FC = () => {
         className="hidden lg:flex lg:flex-col lg:w-[248px] lg:fixed lg:inset-y-0 lg:left-0 bg-[var(--ch-bg-nav)] border-r border-[var(--ch-border)] z-30"
         aria-label="Điều hướng chính"
       >
-        <div className="px-6 pt-7 pb-6 border-b border-[var(--ch-border)]">
+        <div className="px-6 pt-4 pb-3.5 border-b border-[var(--ch-border)]">
           <NavLink to="/" className="inline-block focus-visible:outline-none">
-            <ChessHardLogo size={32} />
+            <ChessHardLogo size={30} />
           </NavLink>
-          <p className="text-[11px] text-[#6E7787] mt-3 tracking-[0.06em]">
+          <p className="text-[11px] text-[#6E7787] mt-2 tracking-[0.06em]">
             Think Deeper. Play Harder.
           </p>
         </div>
 
-        <nav className="flex-1 overflow-y-auto ch-scroll px-4 py-6 space-y-7">
+        <nav className="flex-1 overflow-y-auto ch-scroll px-4 py-2.5 space-y-2">
           <div className="space-y-0.5">{primaryNav.map(renderNavItem)}</div>
 
-          <div className="space-y-1 pt-5 border-t border-[var(--ch-border)]">
-            <p className="px-3 pb-1 text-[11px] text-[#5D6675] tracking-[0.04em]">Câu lạc bộ</p>
+          <div className="space-y-0.5 pt-2 border-t border-[var(--ch-border)]">
+            <p className="px-3 pb-0.5 text-[10.5px] text-[#5D6675] tracking-[0.04em]">Câu lạc bộ</p>
             {clubNav.map(renderNavItem)}
           </div>
 
-          <div className="space-y-1 pt-5 border-t border-[var(--ch-border)]">
-            <p className="px-3 pb-1 text-[11px] text-[#5D6675] tracking-[0.04em]">Tài khoản</p>
+          <div className="space-y-0.5 pt-2 border-t border-[var(--ch-border)]">
+            <p className="px-3 pb-0.5 text-[10.5px] text-[#5D6675] tracking-[0.04em]">Tài khoản</p>
             {accountNav.map(renderNavItem)}
           </div>
         </nav>
 
-        <div className="px-5 py-5 border-t border-[var(--ch-border)] space-y-3">
+        <div className="px-5 py-2.5 border-t border-[var(--ch-border)] space-y-2">
           <PWAInstallButton fullWidth />
 
           {firebaseUser ? (
@@ -207,7 +207,7 @@ export const Layout: React.FC = () => {
           </div>
         )}
 
-        <main className="flex-1 w-full max-w-[1280px] mx-auto px-4 sm:px-8 lg:px-12 py-6 sm:py-9 pb-28 lg:pb-12 min-w-0">
+        <main className="flex-1 w-full max-w-[1280px] mx-auto px-4 sm:px-8 lg:px-10 py-6 sm:py-7 lg:py-5 pb-28 lg:pb-6 min-w-0">
           <div key={location.pathname} className="ch-page-enter">
             <Outlet />
           </div>

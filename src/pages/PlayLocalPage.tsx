@@ -422,7 +422,7 @@ export const PlayLocalPage: React.FC = () => {
 
   return (
     <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-[minmax(0,600px)_1fr] gap-6 items-start">
-      <div className="space-y-3 mx-auto w-full max-w-[600px]">
+      <div className="ch-board-fit space-y-2.5 mx-auto">
         {renderPlayerBar(topColor)}
         <Chessboard
           fen={fen}

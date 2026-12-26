@@ -665,16 +665,16 @@ export const PlayAIPage: React.FC = () => {
   // SETUP SCREEN
   if (phase === 'setup') {
     return (
-      <div className="max-w-5xl space-y-10">
-        <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-7 border-b border-white/[0.08]">
-          <div className="space-y-2">
+      <div className="max-w-5xl space-y-5 lg:space-y-4">
+        <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-3 border-b border-white/[0.08]">
+          <div className="space-y-0.5">
             <p className="text-[11px] uppercase tracking-[0.24em] text-[#6E7786]">
               Stockfish 19 · WebAssembly UCI
             </p>
-            <h1 className="font-display text-4xl sm:text-5xl font-semibold text-[#F2F0EC] leading-[1.08]">
+            <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[#F2F0EC] leading-[1.1]">
               Đấu với <span className="text-[#DDE9FA]">Stockfish</span>
             </h1>
-            <p className="text-[13.5px] text-[#848E9E] max-w-xl">
+            <p className="text-[12.5px] text-[#848E9E] max-w-xl">
               Chọn nhân vật đối thủ hoặc 16 cấp độ Stockfish từ cơ bản đến 4000+, vận hành trực tiếp trong trình duyệt qua Web Worker.
             </p>
           </div>
@@ -682,20 +682,20 @@ export const PlayAIPage: React.FC = () => {
             <button
               type="button"
               onClick={resumeDraft}
-              className="ch-btn-ghost rounded-[6px] px-5 py-2.5 text-[13px] font-medium border-[#4092FF]/50 text-[#6BB0FF] whitespace-nowrap min-h-[44px]"
+              className="ch-btn-ghost rounded-[6px] px-5 py-2.5 text-[13px] font-medium border-[#4092FF]/50 text-[#6BB0FF] whitespace-nowrap min-h-[42px]"
             >
               Tiếp tục ván dở
             </button>
           )}
         </header>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
           {/* Left column: Characters + Difficulty Selector (16 Levels) */}
-          <div className="lg:col-span-7 space-y-8">
+          <div className="lg:col-span-7 space-y-5">
             {/* Character Roster */}
-            <section className="space-y-4" aria-labelledby="ai-characters-heading">
-              <div className="flex items-end justify-between gap-2 pb-3 border-b border-white/[0.08]">
-                <h2 id="ai-characters-heading" className="font-display text-2xl font-semibold text-[#F2F0EC]">
+            <section className="space-y-3" aria-labelledby="ai-characters-heading">
+              <div className="flex items-end justify-between gap-2 pb-2 border-b border-white/[0.08]">
+                <h2 id="ai-characters-heading" className="font-display text-xl font-semibold text-[#F2F0EC]">
                   Nhân vật
                 </h2>
                 <span className="text-[11px] uppercase tracking-[0.16em] text-[#6E7786]">
@@ -763,7 +763,7 @@ export const PlayAIPage: React.FC = () => {
                         setSelectedLevel(lvl.level);
                       }}
                       aria-pressed={active}
-                      className={`p-3.5 rounded-[6px] border text-left transition-colors min-h-[72px] ${
+                      className={`p-2.5 sm:p-3 rounded-[6px] border text-left transition-colors min-h-[60px] ${
                         lvl.isExtreme
                           ? active
                             ? 'bg-[#111722] border-[#CBB47E]'
@@ -826,31 +826,31 @@ export const PlayAIPage: React.FC = () => {
           </div>
 
           {/* Match Options */}
-          <div className="lg:col-span-5 bg-[#0A0E16] border border-white/[0.08] rounded-[8px] p-6 sm:p-7 space-y-6">
-            <h2 className="font-display text-2xl font-semibold text-[#F2F0EC] pb-3 border-b border-white/[0.08]">
+          <div className="lg:col-span-5 bg-[#0A0E16] border border-white/[0.08] rounded-[8px] p-5 space-y-3.5">
+            <h2 className="font-display text-xl font-semibold text-[#F2F0EC] pb-2.5 border-b border-white/[0.08]">
               Thiết lập ván đấu
             </h2>
 
             {selectedCharacter && (
-              <div className="flex items-start gap-3.5 pb-5 border-b border-white/[0.08]">
-                <AiCharacterAvatar character={selectedCharacter} size={52} rounded="full" active />
-                <div className="min-w-0 flex-1 space-y-1">
+              <div className="flex items-start gap-3 pb-3 border-b border-white/[0.08]">
+                <AiCharacterAvatar character={selectedCharacter} size={46} rounded="full" active />
+                <div className="min-w-0 flex-1 space-y-0.5">
                   <div className="flex items-baseline gap-2 flex-wrap">
-                    <p className="font-display text-[17px] font-semibold text-[#F2F0EC]">
+                    <p className="font-display text-[16px] font-semibold text-[#F2F0EC]">
                       {selectedCharacter.name}
                     </p>
                     <span className="text-[12px] font-mono-num text-[#6BB0FF]">
                       ELO {selectedCharacter.elo}
                     </span>
                   </div>
-                  <p className="text-[12.5px] text-[#8E97A6] leading-relaxed">
+                  <p className="text-[12px] text-[#8E97A6] leading-snug line-clamp-2">
                     {selectedCharacter.descriptionVi}
                   </p>
                 </div>
               </div>
             )}
 
-            <div className="space-y-2.5">
+            <div className="space-y-1.5">
               <label className="text-[11px] uppercase tracking-[0.16em] text-[#7D8696]">
                 Chọn màu quân
               </label>
@@ -926,8 +926,8 @@ export const PlayAIPage: React.FC = () => {
               )}
             </div>
 
-            <div className="divide-y divide-white/[0.06] border-t border-b border-white/[0.06] text-[13.5px]">
-              <label className="flex items-center justify-between gap-3 py-3 cursor-pointer">
+            <div className="divide-y divide-white/[0.06] border-t border-b border-white/[0.06] text-[13px]">
+              <label className="flex items-center justify-between gap-3 py-2 cursor-pointer">
                 <span className="text-[#A4ACB9]">Cho phép gợi ý nước đi</span>
                 <input
                   type="checkbox"
@@ -936,7 +936,7 @@ export const PlayAIPage: React.FC = () => {
                   className="w-4 h-4 accent-[#1D72F3]"
                 />
               </label>
-              <label className="flex items-center justify-between gap-3 py-3 cursor-pointer">
+              <label className="flex items-center justify-between gap-3 py-2 cursor-pointer">
                 <span className="text-[#A4ACB9]">Cho phép đi lại (Undo)</span>
                 <input
                   type="checkbox"
@@ -947,7 +947,7 @@ export const PlayAIPage: React.FC = () => {
               </label>
             </div>
 
-            <div className="text-[12px] text-[#6E7786]">
+            <div className="text-[11.5px] text-[#6E7786]">
               Bàn cờ hiện tại:{' '}
               <span className="text-[#D8DCE3]">{BOARD_THEMES[settings.boardTheme].nameVi}</span>
             </div>
@@ -955,7 +955,7 @@ export const PlayAIPage: React.FC = () => {
             <button
               type="button"
               onClick={() => startNewGame()}
-              className="ch-btn-primary w-full rounded-[6px] py-3.5 text-[13.5px] font-semibold tracking-[0.02em] min-h-[48px]"
+              className="ch-btn-primary w-full rounded-[6px] py-2.5 text-[13.5px] font-semibold tracking-[0.02em] min-h-[44px]"
             >
               {selectedCharacter
                 ? `Bắt đầu · ${selectedCharacter.name} (${selectedCharacter.elo})`
@@ -975,7 +975,7 @@ export const PlayAIPage: React.FC = () => {
     const adv = color === 'w' ? material.delta : -material.delta;
 
     return (
-      <div className="flex items-center justify-between gap-3 w-full max-w-[600px]">
+      <div className="ch-board-fit flex items-center justify-between gap-3">
         <div className="min-w-0 flex items-center gap-3">
           {isUser ? (
             <div className="w-9 h-9 rounded-[6px] bg-[#0A0E16] border border-white/[0.09] flex items-center justify-center shrink-0">

@@ -131,6 +131,46 @@
   border-bottom-color: var(--ch-blue-bright);
 }
 
+/* Keep browser-autofilled inputs seamlessly dark */
+.ch-input-minimal:-webkit-autofill,
+.ch-input-minimal:-webkit-autofill:hover,
+.ch-input-minimal:-webkit-autofill:focus,
+.ch-input-minimal:-webkit-autofill:active,
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-text-fill-color: #f2f0ec;
+  caret-color: #f2f0ec;
+  -webkit-box-shadow: 0 0 0 1000px #06080d inset;
+  box-shadow: 0 0 0 1000px #06080d inset;
+  transition: background-color 5000s ease-in-out 0s;
+}
+
+input:autofill {
+  color: #f2f0ec;
+  box-shadow: 0 0 0 1000px #06080d inset;
+}
+
+/* Desktop chessboard width cap driven by viewport height so board + clocks stay in one laptop frame */
+.ch-board-fit {
+  width: 100%;
+  max-width: 600px;
+}
+
+@media (min-width: 1024px) {
+  .ch-board-fit {
+    max-width: min(600px, max(360px, calc(100dvh - 196px)));
+  }
+
+  .ch-board-fit-coach {
+    max-width: min(496px, max(340px, calc(100dvh - 280px)));
+  }
+
+  .ch-board-fit-analysis {
+    max-width: min(580px, max(340px, calc(100dvh - 236px)));
+  }
+}
+
 .ch-scroll::-webkit-scrollbar {
   width: 5px;
   height: 5px;

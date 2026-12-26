@@ -78,7 +78,7 @@ export const Chessboard: React.FC<ChessboardProps> = ({
   animationSpeed = 'normal',
   moveDurationMs,
   onMove,
-  sizeClassName = 'w-full max-w-[600px]',
+  sizeClassName = 'ch-board-fit',
 }) => {
   const theme = BOARD_THEMES[boardTheme] ?? BOARD_THEMES.chesshard;
   const boardRef = useRef<HTMLDivElement>(null);

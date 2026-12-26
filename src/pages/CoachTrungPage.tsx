@@ -1053,9 +1053,9 @@ export const CoachTrungPage: React.FC = () => {
     : 'Giọng nam tiếng Việt';
 
   return (
-    <div className="space-y-4 lg:space-y-5">
+    <div className="space-y-4 lg:space-y-3">
       {/* Studio Header with Coach Trung portrait & voice controls */}
-      <header className="pb-4 border-b border-white/[0.08] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5">
+      <header className="pb-3 border-b border-white/[0.08] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
         <div className="flex items-center gap-3.5 min-w-0">
           <CoachTrungAvatar size={48} speaking={voice.isSpeaking} />
           <div className="min-w-0 space-y-0.5">
@@ -1161,11 +1161,11 @@ export const CoachTrungPage: React.FC = () => {
       </nav>
 
       {/* Main Two-Zone Studio Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,496px)_minmax(0,1fr)] gap-6 lg:gap-8 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-[auto_minmax(0,1fr)] gap-6 lg:gap-7 items-start">
         {/* Left Zone: Interactive Chessboard Stage */}
-        <div className="flex flex-col gap-3 min-w-0">
+        <div className="flex flex-col gap-2.5 min-w-0 ch-board-fit-coach mx-auto lg:mx-0">
           {/* Top player / status strip */}
-          <div className="w-full max-w-[496px] mx-auto lg:mx-0 flex items-center justify-between gap-3 px-0.5">
+          <div className="w-full max-w-[496px] ch-board-fit-coach mx-auto lg:mx-0 flex items-center justify-between gap-3 px-0.5">
             <div className="flex items-center gap-2.5 min-w-0">
               {mode === 'play' ? (
                 <>
@@ -1230,7 +1230,7 @@ export const CoachTrungPage: React.FC = () => {
           </div>
 
           {/* Board Container */}
-          <div className="w-full max-w-[496px] mx-auto lg:mx-0">
+          <div className="w-full max-w-[496px] ch-board-fit-coach mx-auto lg:mx-0">
             <Chessboard
               fen={boardFen}
               orientation={orientation}
@@ -1253,13 +1253,13 @@ export const CoachTrungPage: React.FC = () => {
 
           {/* Mode-specific Controls Under Board */}
           {mode === 'play' && (
-            <div className="max-w-[496px] flex flex-wrap items-center justify-between gap-2 pt-1">
-              <div className="flex flex-wrap items-center gap-2">
+            <div className="w-full max-w-[496px] ch-board-fit-coach flex flex-wrap lg:flex-nowrap items-center justify-between gap-1.5 pt-0.5">
+              <div className="flex flex-wrap lg:flex-nowrap items-center gap-1.5">
                 <button
                   type="button"
                   onClick={handlePlayHint}
                   disabled={isAiMoving || playChess.isGameOver()}
-                  className="ch-btn-ghost rounded-[6px] px-3 py-2 text-[12.5px] inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
+                  className="ch-btn-ghost rounded-[6px] px-2.5 py-1.5 text-[12px] inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer whitespace-nowrap"
                 >
                   <Lightbulb className="w-3.5 h-3.5 text-[#34D399]" />
                   Gợi ý
@@ -1268,7 +1268,7 @@ export const CoachTrungPage: React.FC = () => {
                   type="button"
                   onClick={handlePlayUndo}
                   disabled={playSanMoves.length === 0}
-                  className="ch-btn-ghost rounded-[6px] px-3 py-2 text-[12.5px] inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
+                  className="ch-btn-ghost rounded-[6px] px-2.5 py-1.5 text-[12px] inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer whitespace-nowrap"
                 >
                   <Undo2 className="w-3.5 h-3.5" />
                   Đi lại
@@ -1276,19 +1276,19 @@ export const CoachTrungPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleStartNewPlayGame}
-                  className="ch-btn-ghost rounded-[6px] px-3 py-2 text-[12.5px] inline-flex items-center gap-1.5 cursor-pointer"
+                  className="ch-btn-ghost rounded-[6px] px-2.5 py-1.5 text-[12px] inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   Ván mới
                 </button>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5 min-w-0">
                 <select
                   aria-label="Độ khó HLV Trung"
                   value={strengthId}
                   onChange={(e) => setStrengthId(e.target.value)}
-                  className="bg-[#0D121C] border border-white/[0.1] rounded-[6px] px-2.5 py-2 text-[12px] text-[#E6E4DF] focus:outline-none focus:border-[#4092FF] cursor-pointer"
+                  className="bg-[#0D121C] border border-white/[0.1] rounded-[6px] px-2 py-1.5 text-[11.5px] text-[#E6E4DF] focus:outline-none focus:border-[#4092FF] cursor-pointer max-w-[140px] truncate"
                 >
                   {TRUNG_STRENGTHS.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -1301,9 +1301,9 @@ export const CoachTrungPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleAnalyzeCurrentPlayGame}
-                    className="text-[12.5px] text-[#6BB0FF] hover:text-[#98C8FF] px-2 py-2 whitespace-nowrap cursor-pointer"
+                    className="text-[12px] text-[#6BB0FF] hover:text-[#98C8FF] px-1.5 py-1.5 whitespace-nowrap cursor-pointer"
                   >
-                    Phân tích ván này
+                    Phân tích
                   </button>
                 )}
               </div>
@@ -1311,7 +1311,7 @@ export const CoachTrungPage: React.FC = () => {
           )}
 
           {mode === 'analyze' && (
-            <div className="max-w-[496px] space-y-3 pt-1">
+            <div className="w-full max-w-[496px] ch-board-fit-coach space-y-3 pt-1">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1">
                   <button

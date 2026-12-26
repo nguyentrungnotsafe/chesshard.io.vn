@@ -54,9 +54,9 @@ export const DashboardPage: React.FC = () => {
       : [{ label: 'Khởi đầu', rating: currentElo }];
 
   return (
-    <div className="space-y-12 lg:space-y-16">
+    <div className="space-y-10 lg:space-y-8">
       {/* Open Architectural Hero */}
-      <section className="relative overflow-hidden border-b border-white/[0.08] -mx-4 sm:-mx-6 lg:-mx-10 -mt-5 sm:-mt-8 lg:-mt-10 px-4 sm:px-6 lg:px-10 pt-10 pb-12 sm:pt-14 sm:pb-16 lg:pt-20 lg:pb-20">
+      <section className="relative overflow-hidden border-b border-white/[0.08] -mx-4 sm:-mx-6 lg:-mx-10 -mt-6 sm:-mt-7 lg:-mt-5 px-4 sm:px-6 lg:px-10 pt-10 pb-10 sm:pt-12 sm:pb-12 lg:pt-10 lg:pb-11">
         <img
           src={heroArenaImg}
           alt="Bàn cờ ChessHard"
@@ -71,13 +71,13 @@ export const DashboardPage: React.FC = () => {
           }}
         />
         <div
-          className="absolute inset-x-0 bottom-0 h-28"
+          className="absolute inset-x-0 bottom-0 h-24"
           style={{
             background: 'linear-gradient(180deg, rgba(6,8,13,0) 0%, #06080D 100%)',
           }}
         />
 
-        <div className="relative z-10 max-w-2xl space-y-6">
+        <div className="relative z-10 max-w-2xl space-y-4 lg:space-y-3.5">
           <div className="flex items-center gap-3">
             <span className="w-8 h-px bg-[#4092FF]/80" />
             <p className="text-[11px] font-medium uppercase tracking-[0.26em] text-[#9EBCE8]">
@@ -85,7 +85,7 @@ export const DashboardPage: React.FC = () => {
             </p>
           </div>
 
-          <h1 className="font-display text-4xl sm:text-5xl lg:text-[58px] font-semibold tracking-[-0.01em] leading-[1.06] text-[#F2F0EC] text-balance">
+          <h1 className="font-display text-4xl sm:text-5xl lg:text-[46px] xl:text-[52px] font-semibold tracking-[-0.01em] leading-[1.06] text-[#F2F0EC] text-balance">
             {firebaseUser ? (
               <>
                 Chào mừng trở lại,{' '}
@@ -102,11 +102,11 @@ export const DashboardPage: React.FC = () => {
             )}
           </h1>
 
-          <p className="text-[14px] sm:text-[15px] text-[#A4ACB9] leading-[1.7] max-w-xl font-normal">
+          <p className="text-[14px] text-[#A4ACB9] leading-[1.6] max-w-xl font-normal">
             Thi đấu trực tuyến tốc độ cao, thách thức Stockfish 19 từ cấp độ cơ bản đến 4000+, lưu trữ lịch sử tự động và phân tích nước đi chuyên sâu bằng tiếng Việt.
           </p>
 
-          <div className="flex flex-wrap items-center gap-6 pt-2">
+          <div className="flex flex-wrap items-center gap-6 pt-1">
             <Link
               to="/play/online"
               className="ch-btn-primary rounded-[6px] px-7 py-3.5 text-[13px] font-semibold tracking-[0.02em] inline-flex items-center gap-2.5 whitespace-nowrap min-h-[46px]"
@@ -133,11 +133,11 @@ export const DashboardPage: React.FC = () => {
       </section>
 
       {/* Open Hairline Metric Ledger */}
-      <section aria-label="Chỉ số cá nhân" className="border-b border-white/[0.08] pb-10">
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-y-8">
+      <section aria-label="Chỉ số cá nhân" className="border-b border-white/[0.08] pb-7 lg:pb-8">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-y-6">
           <div className="pr-5 lg:pr-8 border-r border-white/[0.08]">
             <p className="text-[11px] uppercase tracking-[0.18em] text-[#6E7786]">ELO hiện tại</p>
-            <p className="font-display text-4xl sm:text-[42px] font-semibold leading-none text-[#F2F0EC] mt-3 tabular-nums">
+            <p className="font-display text-3xl sm:text-[38px] font-semibold leading-none text-[#F2F0EC] mt-2 tabular-nums">
               {firebaseUser ? currentElo : 'Khách'}
             </p>
             <p className="text-[12px] text-[#7D8696] mt-2.5">
@@ -149,17 +149,17 @@ export const DashboardPage: React.FC = () => {
 
           <div className="pl-5 lg:px-8 lg:border-r border-white/[0.08]">
             <p className="text-[11px] uppercase tracking-[0.18em] text-[#6E7786]">Tổng số ván</p>
-            <p className="font-display text-4xl sm:text-[42px] font-semibold leading-none text-[#F2F0EC] mt-3 tabular-nums">
+            <p className="font-display text-3xl sm:text-[38px] font-semibold leading-none text-[#F2F0EC] mt-2 tabular-nums">
               {totalGames}
             </p>
-            <p className="text-[12px] text-[#7D8696] mt-2.5">
+            <p className="text-[12px] text-[#7D8696] mt-2">
               {wins} thắng · {localDraws} hòa
             </p>
           </div>
 
           <div className="pr-5 lg:px-8 border-r border-white/[0.08]">
             <p className="text-[11px] uppercase tracking-[0.18em] text-[#6E7786]">Tỷ lệ thắng</p>
-            <p className="font-display text-4xl sm:text-[42px] font-semibold leading-none text-[#78C299] mt-3 tabular-nums">
+            <p className="font-display text-3xl sm:text-[38px] font-semibold leading-none text-[#78C299] mt-2 tabular-nums">
               {formatWinRate(wins, totalGames)}
             </p>
             <p className="text-[12px] text-[#7D8696] mt-2.5">Từ lịch sử thực tế</p>

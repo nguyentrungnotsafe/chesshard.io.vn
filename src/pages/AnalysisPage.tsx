@@ -648,7 +648,7 @@ export const AnalysisPage: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Left: Eval Bar + Board */}
         <div className="lg:col-span-7 flex flex-col items-center gap-3">
-          <div className="flex items-stretch gap-2.5 w-full max-w-[630px]">
+          <div className="flex items-stretch gap-2.5 w-full max-w-[630px] ch-board-fit-analysis">
             {/* Vertical Eval Bar */}
             <div
               className="relative w-7 rounded-xl overflow-hidden border border-[#1E293B] bg-[#0F172A] shrink-0 flex flex-col justify-between items-center py-1.5"
@@ -680,12 +680,13 @@ export const AnalysisPage: React.FC = () => {
                 highlightLastMove={settings.highlightLastMove}
                 animationSpeed={settings.animationSpeed}
                 onMove={handleBoardFreeMove}
+                sizeClassName="w-full"
               />
             </div>
           </div>
 
           {/* Replay controls */}
-          <div className="flex items-center justify-center gap-1.5 w-full max-w-[630px] pt-1">
+          <div className="flex items-center justify-center gap-1.5 w-full max-w-[630px] ch-board-fit-analysis pt-1">
             <button
               type="button"
               onClick={() => setSelectedPly(0)}

@@ -152,37 +152,37 @@ export const AuthPage: React.FC<AuthPageProps> = ({ mode }) => {
   };
 
   return (
-    <div className="min-h-screen bg-[#06080D] text-[#F2F0EC] grid grid-cols-1 lg:grid-cols-12">
+    <div className="min-h-screen lg:h-dvh lg:overflow-hidden bg-[#06080D] text-[#F2F0EC] grid grid-cols-1 lg:grid-cols-12">
       {/* Left Atmospheric Art Panel */}
       <div className="hidden lg:flex lg:col-span-6 relative overflow-hidden border-r border-white/[0.08] bg-[#070A10]">
         <img
           src={heroArenaImg}
           alt="Đấu trường cờ vua ChessHard"
-          className="absolute inset-0 w-full h-full object-cover opacity-52"
+          className="absolute inset-0 w-full h-full object-cover object-center opacity-52"
         />
         <div
           className="absolute inset-0"
           style={{
             background:
-              'linear-gradient(180deg, rgba(6,8,13,0.45) 0%, rgba(6,8,13,0.68) 52%, rgba(6,8,13,0.95) 100%)',
+              'linear-gradient(180deg, rgba(6,8,13,0.42) 0%, rgba(6,8,13,0.66) 52%, rgba(6,8,13,0.95) 100%)',
           }}
         />
-        <div className="relative z-10 flex flex-col justify-between p-12 xl:p-14 w-full">
+        <div className="relative z-10 flex flex-col justify-between p-8 xl:p-11 w-full h-full">
           <Link to="/" className="w-fit">
-            <ChessHardLogo size={38} />
+            <ChessHardLogo size={34} />
           </Link>
-          <div className="space-y-5 max-w-md">
+          <div className="space-y-3.5 max-w-lg">
             <div className="flex items-center gap-3">
               <span className="w-8 h-px bg-[#CBB47E]/75" />
               <p className="text-[11px] uppercase tracking-[0.26em] text-[#CBB47E]">
                 Think Deeper · Play Harder
               </p>
             </div>
-            <h1 className="font-display text-4xl xl:text-[48px] font-semibold leading-[1.08] text-[#F2F0EC]">
+            <h1 className="font-display text-[clamp(1.85rem,3vw,2.75rem)] font-semibold leading-[1.1] text-[#F2F0EC] text-balance">
               Nơi hội tụ của những kỳ thủ{' '}
               <span className="text-[#DDE9FA]">điềm tĩnh và sắc bén</span>
             </h1>
-            <p className="text-[14px] text-[#B0B7C3] leading-[1.72]">
+            <p className="text-[13.5px] text-[#B0B7C3] leading-[1.6] max-w-md">
               Lưu giữ trọn vẹn biên bản thi đấu, phân tích từng nước đi với Stockfish 19 và chinh phục cấp độ thử thách 4000+.
             </p>
           </div>
@@ -190,12 +190,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({ mode }) => {
       </div>
 
       {/* Right Entry Panel */}
-      <div className="lg:col-span-6 flex flex-col justify-center items-center px-6 py-10 sm:p-12">
-        <div className="w-full max-w-[410px] space-y-8">
+      <div className="lg:col-span-6 lg:h-dvh lg:overflow-y-auto ch-scroll flex flex-col justify-center items-center px-6 py-6 lg:px-10 lg:py-4">
+        <div className="w-full max-w-[420px] space-y-3.5 lg:space-y-3">
           <div className="flex items-center justify-between">
             <Link
               to="/"
-              className="inline-flex items-center gap-1.5 text-[13px] text-[#848E9E] hover:text-[#F2F0EC] min-h-[40px] transition-colors"
+              className="inline-flex items-center gap-1.5 text-[13px] text-[#848E9E] hover:text-[#F2F0EC] min-h-[34px] transition-colors"
             >
               <ArrowLeft className="w-4 h-4" />
               Về trang chủ
@@ -205,11 +205,11 @@ export const AuthPage: React.FC<AuthPageProps> = ({ mode }) => {
             </div>
           </div>
 
-          <div className="space-y-2">
-            <h2 className="font-display text-3xl sm:text-[38px] font-semibold text-[#F2F0EC] leading-tight">
+          <div className="space-y-1">
+            <h2 className="font-display text-3xl lg:text-[32px] font-semibold text-[#F2F0EC] leading-tight">
               {mode === 'login' ? 'Đăng nhập' : 'Đăng ký tài khoản'}
             </h2>
-            <p className="text-[13.5px] text-[#848E9E] leading-relaxed">
+            <p className="text-[13px] text-[#848E9E] leading-snug">
               {mode === 'login'
                 ? 'Đồng bộ biên bản ván đấu, thứ hạng ELO và cài đặt cá nhân trên mọi thiết bị.'
                 : 'Khởi tạo hồ sơ kỳ thủ bảo mật qua Firebase Authentication.'}
@@ -217,10 +217,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({ mode }) => {
           </div>
 
           {/* Underlined Mode Tabs */}
-          <div className="flex items-center gap-7 border-b border-white/[0.08]">
+          <div className="flex items-center gap-6 border-b border-white/[0.08]">
             <Link
               to="/login"
-              className={`pb-3 text-[13.5px] font-medium border-b-2 -mb-px transition-colors ${
+              className={`pb-2 text-[13px] font-medium border-b-2 -mb-px transition-colors ${
                 mode === 'login'
                   ? 'border-[#4092FF] text-[#F2F0EC]'
                   : 'border-transparent text-[#7D8696] hover:text-[#D8DCE3]'
@@ -230,7 +230,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ mode }) => {
             </Link>
             <Link
               to="/register"
-              className={`pb-3 text-[13.5px] font-medium border-b-2 -mb-px transition-colors ${
+              className={`pb-2 text-[13px] font-medium border-b-2 -mb-px transition-colors ${
                 mode === 'register'
                   ? 'border-[#4092FF] text-[#F2F0EC]'
                   : 'border-transparent text-[#7D8696] hover:text-[#D8DCE3]'
@@ -244,7 +244,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ mode }) => {
             type="button"
             onClick={handleGoogle}
             disabled={googleBusy || submitting}
-            className="ch-btn-ghost w-full rounded-[6px] py-3 px-4 text-[13.5px] font-medium flex items-center justify-center gap-3 min-h-[48px] disabled:opacity-50"
+            className="ch-btn-ghost w-full rounded-[6px] py-2.5 px-4 text-[13.5px] font-medium flex items-center justify-center gap-3 min-h-[42px] disabled:opacity-50"
           >
             {googleBusy ? (
               <Loader2 className="w-4 h-4 animate-spin text-[#4092FF]" />
@@ -268,13 +268,13 @@ export const AuthPage: React.FC<AuthPageProps> = ({ mode }) => {
           </div>
 
           {error && (
-            <div className="rounded-[6px] bg-[#241013] border border-[#D67878]/35 px-4 py-3 flex items-start gap-2.5 text-[12.5px] text-[#EBA3A3] leading-relaxed">
+            <div className="rounded-[6px] bg-[#241013] border border-[#D67878]/35 px-3.5 py-2.5 flex items-start gap-2.5 text-[12px] text-[#EBA3A3] leading-relaxed">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{error}</span>
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-6">
+          <form onSubmit={handleSubmit} className="space-y-3">
             {mode === 'register' && (
               <div className="space-y-1">
                 <label
@@ -290,7 +290,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ mode }) => {
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder="vd: ky_thu_vn"
-                  className="ch-input-minimal w-full py-2.5 text-[14.5px] min-h-[44px]"
+                  className="ch-input-minimal w-full py-2 text-[14px] min-h-[40px]"
                 />
                 {usernameStatus === 'checking' && (
                   <p className="text-[11.5px] text-[#7D8696] pt-1">Đang kiểm tra...</p>
@@ -326,57 +326,59 @@ export const AuthPage: React.FC<AuthPageProps> = ({ mode }) => {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="ban@example.com"
-                className="ch-input-minimal w-full py-2.5 text-[14.5px] min-h-[44px]"
+                className="ch-input-minimal w-full py-2 text-[14px] min-h-[40px]"
               />
             </div>
 
-            <div className="space-y-1">
-              <label
-                htmlFor="auth-password"
-                className="text-[11px] uppercase tracking-[0.16em] text-[#7D8696]"
-              >
-                Mật khẩu
-              </label>
-              <div className="relative">
-                <input
-                  id="auth-password"
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Tối thiểu 6 ký tự"
-                  className="ch-input-minimal w-full py-2.5 pr-10 text-[14.5px] min-h-[44px]"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((v) => !v)}
-                  aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                  className="absolute right-0 top-1/2 -translate-y-1/2 p-2 text-[#6E7786] hover:text-[#F2F0EC] min-w-[38px] min-h-[38px] flex items-center justify-center"
-                >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
-            </div>
-
-            {mode === 'register' && (
+            <div className={mode === 'register' ? 'grid grid-cols-1 sm:grid-cols-2 gap-3' : 'space-y-1'}>
               <div className="space-y-1">
                 <label
-                  htmlFor="auth-confirm"
+                  htmlFor="auth-password"
                   className="text-[11px] uppercase tracking-[0.16em] text-[#7D8696]"
                 >
-                  Xác nhận mật khẩu
+                  Mật khẩu
                 </label>
-                <input
-                  id="auth-confirm"
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete="new-password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="Nhập lại mật khẩu"
-                  className="ch-input-minimal w-full py-2.5 text-[14.5px] min-h-[44px]"
-                />
+                <div className="relative">
+                  <input
+                    id="auth-password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Tối thiểu 6 ký tự"
+                    className="ch-input-minimal w-full py-2 pr-10 text-[14px] min-h-[40px]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                    className="absolute right-0 top-1/2 -translate-y-1/2 p-2 text-[#6E7786] hover:text-[#F2F0EC] min-w-[36px] min-h-[36px] flex items-center justify-center"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
               </div>
-            )}
+
+              {mode === 'register' && (
+                <div className="space-y-1">
+                  <label
+                    htmlFor="auth-confirm"
+                    className="text-[11px] uppercase tracking-[0.16em] text-[#7D8696]"
+                  >
+                    Xác nhận mật khẩu
+                  </label>
+                  <input
+                    id="auth-confirm"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Nhập lại mật khẩu"
+                    className="ch-input-minimal w-full py-2 text-[14px] min-h-[40px]"
+                  />
+                </div>
+              )}
+            </div>
 
             {mode === 'login' && (
               <div className="flex items-center justify-between text-[12.5px] pt-1">
@@ -407,14 +409,14 @@ export const AuthPage: React.FC<AuthPageProps> = ({ mode }) => {
             <button
               type="submit"
               disabled={submitting || googleBusy}
-              className="ch-btn-primary w-full rounded-[6px] py-3.5 text-[13.5px] font-semibold tracking-[0.02em] flex items-center justify-center gap-2 min-h-[48px] disabled:opacity-50 mt-2"
+              className="ch-btn-primary w-full rounded-[6px] py-2.5 text-[13.5px] font-semibold tracking-[0.02em] flex items-center justify-center gap-2 min-h-[44px] disabled:opacity-50 mt-1"
             >
               {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
               {mode === 'login' ? 'Đăng nhập' : 'Tạo tài khoản'}
             </button>
           </form>
 
-          <p className="text-[11.5px] text-[#626B7A] leading-relaxed text-center">
+          <p className="text-[11px] text-[#626B7A] leading-relaxed text-center">
             Google đăng nhập hoạt động trực tiếp. Email/Mật khẩu yêu cầu bật trong{' '}
             <span className="text-[#8E97A6]">Firebase Console → Authentication</span>.
           </p>
