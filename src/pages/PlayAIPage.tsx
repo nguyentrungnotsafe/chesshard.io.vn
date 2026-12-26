@@ -36,6 +36,7 @@ import {
   AI_CHARACTERS,
   formatAiOpponentLabel,
   getAiCharacterById,
+  pickChaoticMoveUci,
   pickCharacterLine,
   pickNormalMoveLine,
   resolveAiOpponent,
@@ -233,27 +234,35 @@ export const PlayAIPage: React.FC = () => {
       const thinkStart = performance.now();
 
       try {
-        const res = await sharedStockfish.pickAiMove({
-          fen: chess.fen(),
-          sideToMove: chess.turn(),
-          difficulty: selectedDiff,
-          onInfo: (info) => {
-            if (activeRunIdRef.current === runId) {
-              setEngineInfo(info);
-            }
-          },
-        });
+        let chosenUci: string | null = null;
+        if (selectedCharacter && selectedCharacter.elo <= 10) {
+          chosenUci = pickChaoticMoveUci(chess.moves({ verbose: true }));
+        } else {
+          const res = await sharedStockfish.pickAiMove({
+            fen: chess.fen(),
+            sideToMove: chess.turn(),
+            difficulty: selectedDiff,
+            onInfo: (info) => {
+              if (activeRunIdRef.current === runId) {
+                setEngineInfo(info);
+              }
+            },
+          });
+          chosenUci = res.bestMove || null;
+        }
 
         if (activeRunIdRef.current !== runId || gameFinishedRef.current) return;
 
-        if (!res.bestMove || res.bestMove.length < 4) {
+        if (!chosenUci || chosenUci.length < 4) {
           setEngineThinking(false);
           return;
         }
 
         // Human-paced minimum thinking time so the AI never slams moves instantaneously
         const baseMinMs =
-          selectedDiff.level <= 5
+          selectedCharacter && selectedCharacter.elo <= 10
+            ? 550
+            : selectedDiff.level <= 5
             ? 1050
             : selectedDiff.level <= 11
             ? 1250
@@ -275,9 +284,9 @@ export const PlayAIPage: React.FC = () => {
 
         if (activeRunIdRef.current !== runId || gameFinishedRef.current) return;
 
-        const from = res.bestMove.slice(0, 2);
-        const to = res.bestMove.slice(2, 4);
-        const promotion = res.bestMove.length > 4 ? (res.bestMove[4] as PieceType) : undefined;
+        const from = chosenUci.slice(0, 2);
+        const to = chosenUci.slice(2, 4);
+        const promotion = chosenUci.length > 4 ? (chosenUci[4] as PieceType) : undefined;
         const move = chess.move({ from, to, promotion });
         if (!move) {
           setEngineError('Nước đi từ engine không hợp lệ. Vui lòng thử lại.');
@@ -711,16 +720,14 @@ export const PlayAIPage: React.FC = () => {
                     >
                       <AiCharacterAvatar character={char} size={60} rounded="full" active={active} />
                       <div className="min-w-0 flex-1 space-y-1">
-                        <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-                          <p className="font-display text-[18px] font-semibold text-[#F2F0EC] leading-tight">
-                            {char.name}
-                          </p>
-                          <p className="text-[12px] text-[#8E97A6]">
-                            <span className="font-mono-num text-[#6BB0FF]">ELO {char.elo}</span>
-                            <span aria-hidden="true"> · </span>
-                            <span>{char.titleVi}</span>
-                          </p>
-                        </div>
+                        <p className="font-display text-[17px] font-semibold text-[#F2F0EC] leading-tight truncate">
+                          {char.name}
+                        </p>
+                        <p className="text-[12px] text-[#8E97A6] truncate">
+                          <span className="font-mono-num text-[#6BB0FF]">ELO {char.elo}</span>
+                          <span aria-hidden="true"> · </span>
+                          <span>{char.titleVi}</span>
+                        </p>
                         {AI_CHARACTERS.length === 1 && (
                           <p className="text-[12.5px] text-[#7D8696] leading-snug line-clamp-1">
                             {char.descriptionVi}

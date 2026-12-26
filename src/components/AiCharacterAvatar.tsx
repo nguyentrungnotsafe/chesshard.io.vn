@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { buildPublicAssetUrl, type AICharacter } from '../utils/aiCharacters';
 
 interface AiCharacterAvatarProps {
@@ -18,6 +18,9 @@ export const AiCharacterAvatar: React.FC<AiCharacterAvatarProps> = ({
 }) => {
   const [imgFailed, setImgFailed] = useState(false);
   const src = buildPublicAssetUrl(character.avatarPublicPath, import.meta.env.BASE_URL || '/');
+  useEffect(() => {
+    setImgFailed(false);
+  }, [src]);
   const radiusClass = rounded === 'full' ? 'rounded-full' : 'rounded-[8px]';
 
   return (

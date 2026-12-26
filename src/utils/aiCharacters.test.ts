@@ -8,6 +8,7 @@ import {
   formatAiOpponentLabel,
   getAiCharacterById,
   getAiCharacterByPlayerId,
+  pickChaoticMoveUci,
   pickCharacterLine,
   pickCharacterReaction,
   pickNormalMoveLine,
@@ -123,3 +124,31 @@ test('pickCharacterLine and pickCharacterReaction return valid deterministic Vie
   assert.equal(pickCharacterReaction(trung, 'capture', 0), trung.reactions.capture[0].text);
   assert.ok(pickCharacterReaction(trung, 'playerWins').length > 0);
 });
+
+test('AI_CHARACTERS includes Tuất with ELO 1, avatar on disk, and chaotic move selection', () => {
+  const tuat = getAiCharacterById('tuat');
+  assert.ok(tuat);
+  assert.equal(tuat.name, 'Tuất');
+  assert.equal(tuat.elo, 1);
+  assert.equal(tuat.difficulty.estimatedLabel, '1');
+  assert.equal(tuat.avatarPublicPath, 'assets/aistudio/176889891825598867889_d776e161.jpeg');
+  const avatarPath = path.resolve(process.cwd(), 'public', tuat.avatarPublicPath);
+  assert.equal(fs.existsSync(avatarPath), true, `Missing Tuất avatar: ${avatarPath}`);
+
+  const resolved = resolveAiOpponent('tuat', 6, AI_LEVELS);
+  assert.equal(resolved.opponentId, 'bot_tuat');
+  assert.equal(resolved.opponentLabel, 'Tuất (1)');
+  assert.equal(formatAiOpponentLabel(tuat, tuat.difficulty), 'Tuất (1)');
+  assert.equal(getAiCharacterByPlayerId('bot_tuat')?.name, 'Tuất');
+  assert.ok(pickCharacterReaction(tuat, 'start', 0).length > 0);
+
+  const moves = [
+    { from: 'a7', to: 'a6' },
+    { from: 'h7', to: 'h5' },
+    { from: 'e7', to: 'e8', promotion: 'q' },
+  ];
+  assert.equal(pickChaoticMoveUci(moves, () => 0), 'a7a6');
+  assert.equal(pickChaoticMoveUci(moves, () => 0.99), 'e7e8q');
+  assert.equal(pickChaoticMoveUci([]), null);
+});
+

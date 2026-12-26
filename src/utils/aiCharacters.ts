@@ -129,6 +129,64 @@ export const AI_CHARACTERS: AICharacter[] = [
       ],
     },
   },
+  {
+    id: 'tuat',
+    name: 'Tuất',
+    elo: 1,
+    titleVi: 'Nhập môn cực chill',
+    descriptionVi: 'Không biết đọc thế cờ, đi quân hoàn toàn theo bản năng — ai đánh cũng thắng dễ.',
+    avatarPublicPath: 'assets/aistudio/176889891825598867889_d776e161.jpeg',
+    initials: 'T',
+    difficulty: {
+      level: 1,
+      name: 'Tuất',
+      labelVi: 'Nhân vật · 1 ELO',
+      labelEn: 'Character · 1 ELO',
+      estimatedLabel: '1',
+      skillLevel: 0,
+      uciLimitStrength: true,
+      uciElo: 1320,
+      depth: 1,
+      moveTimeMs: 100,
+      multiPv: 5,
+      errorRate: 0.98,
+      maxBlunderCp: 1500,
+    },
+    reactions: {
+      start: [
+        { text: 'Gâu gâu! Đánh đi, tao chỉ biết cắn tốt thôi!' },
+      ],
+      move: [
+        { text: 'Tao đi đại con này nha.' },
+        { text: 'Hửm, ô này nhìn ngon mắt đấy.' },
+        { text: 'Đừng hỏi tại sao tao đi thế, tao cũng không biết.' },
+        { text: 'Chờ xíu, đang ngửi thử xem có bẫy không.' },
+      ],
+      capture: [
+        { text: 'Ngoạm được một miếng rồi! Gâu gâu!' },
+        { text: 'Ố, tự nhiên ăn được quân này.' },
+      ],
+      playerCaptures: [
+        { text: 'Á á mất quân rồi, ẳng ẳng…' },
+        { text: 'Sao mày ăn ác thế!' },
+      ],
+      givesCheck: [
+        { text: 'Gâu! Chiếu tướng nè, chạy đi!' },
+      ],
+      getsChecked: [
+        { text: 'Ủa chiếu tướng là gì thế?' },
+      ],
+      playerWins: [
+        { text: 'Thua rồi… thôi ném cho tao cục xương làm lại nha.' },
+      ],
+      characterWins: [
+        { text: 'Gâu gâu!! Thắng thật rồi hả trời?!' },
+      ],
+      draw: [
+        { text: 'Hòa à? Thôi thế cũng oai lắm rồi.' },
+      ],
+    },
+  },
 ];
 
 export function getAiCharacterById(characterId?: string | null): AICharacter | null {
@@ -239,3 +297,18 @@ export function pickNormalMoveLine(
   }
   return pickCharacterLine(character, 'move', options ?? { seedIndex: moveCount });
 }
+
+/**
+ * Picks a legal move almost randomly for ultra-beginner characters (e.g. ELO 1)
+ * so the opponent plays genuinely haphazard, easily beatable chess.
+ */
+export function pickChaoticMoveUci(
+  legalMoves: Array<{ from: string; to: string; promotion?: string }>,
+  random: () => number = Math.random,
+): string | null {
+  if (legalMoves.length === 0) return null;
+  const idx = Math.floor(random() * legalMoves.length);
+  const picked = legalMoves[Math.max(0, Math.min(legalMoves.length - 1, idx))];
+  return `${picked.from}${picked.to}${picked.promotion ?? ''}`;
+}
+
