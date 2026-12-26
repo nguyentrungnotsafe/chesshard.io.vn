@@ -47,6 +47,7 @@ import {
 import { parsePgnToMoves, uciLineToSan, uciToSan, validateFen } from '../utils/chessRules';
 import { findDeepestOpening, lookupOpening } from '../utils/openings';
 import { generateRuleBasedVietnameseExplanation } from '../utils/coach';
+import { classifyMoveSoundKind, playChessSound, preloadChessSounds } from '../utils/sound';
 import { Chessboard, type BoardArrow } from '../components/Chessboard';
 
 function scoreToGraphValue(s: EngineScore): number {
@@ -82,6 +83,7 @@ export const AnalysisPage: React.FC = () => {
   const [aiCoachLoading, setAiCoachLoading] = useState(false);
   const [aiCoachOverrides, setAiCoachOverrides] = useState<Record<number, { text: string; source: 'gemini' | 'rule' }>>({});
   const cancelFlagRef = useRef(false);
+  const lastSoundPlyRef = useRef<{ fensLen: number; ply: number }>({ fensLen: 1, ply: 0 });
 
   const loadGameFromPgn = useCallback((pgn: string, gameId?: string) => {
     const parsed = parsePgnToMoves(pgn);
@@ -136,8 +138,23 @@ export const AnalysisPage: React.FC = () => {
   }, [autoPlay, fens.length]);
 
   useEffect(() => {
+    if (settings.soundEnabled) {
+      void preloadChessSounds();
+    }
+  }, [settings.soundEnabled]);
+
+  useEffect(() => {
     if (fens[selectedPly]) setCurrentFen(fens[selectedPly]);
-  }, [selectedPly, fens]);
+    const prev = lastSoundPlyRef.current;
+    lastSoundPlyRef.current = { fensLen: fens.length, ply: selectedPly };
+    // Only play sound on explicit move step changes, never on initial PGN/FEN load
+    if (prev.fensLen !== fens.length) return;
+    if (selectedPly === prev.ply || selectedPly <= 0) return;
+    const san = sanMoves[selectedPly - 1];
+    if (san) {
+      playChessSound(classifyMoveSoundKind({ san }), settings.soundEnabled);
+    }
+  }, [selectedPly, fens, sanMoves, settings.soundEnabled]);
 
   // Keyboard arrow navigation
   useEffect(() => {
@@ -482,6 +499,15 @@ export const AnalysisPage: React.FC = () => {
       const m = c.move({ from, to, promotion });
       if (!m) return false;
       setCurrentFen(c.fen());
+      playChessSound(
+        classifyMoveSoundKind({
+          inCheck: c.inCheck(),
+          flags: m.flags,
+          captured: m.captured,
+          san: m.san,
+        }),
+        settings.soundEnabled,
+      );
       return true;
     } catch {
       return false;

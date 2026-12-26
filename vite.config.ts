@@ -84,6 +84,20 @@ export default defineConfig(() => {
               },
             },
             {
+              urlPattern: /\/audio\/chess\/.*\.mp3$/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'chesshard-wooden-sfx',
+                expiration: {
+                  maxEntries: 12,
+                  maxAgeSeconds: 60 * 60 * 24 * 365,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+            {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: 'CacheFirst',
               options: {

@@ -15,7 +15,7 @@ import {
 import type { OnlineRoom, PieceColor, PieceType, SavedGame } from '../types/chess';
 import { TERMINATION_LABELS_VI, TIME_CONTROLS } from '../utils/constants';
 import { evaluateChessGameStatus } from '../utils/chessRules';
-import { formatClock, playChessSound } from '../utils/sound';
+import { classifyMoveSoundKind, formatClock, playChessSound, preloadChessSounds } from '../utils/sound';
 import { Chessboard } from '../components/Chessboard';
 import { GameResultModal } from '../components/GameResultModal';
 
@@ -34,17 +34,53 @@ export const PlayOnlinePage: React.FC = () => {
   const [whiteClockMs, setWhiteClockMs] = useState(300000);
   const [blackClockMs, setBlackClockMs] = useState(300000);
   const savedEndRef = useRef<string | null>(null);
+  const lastRoomSoundRef = useRef<{ roomId: string; moveCount: number; finished: boolean } | null>(null);
 
   const selectedTime = useMemo(
     () => TIME_CONTROLS.find((t) => t.id === timeControlId) ?? TIME_CONTROLS[5],
     [timeControlId],
   );
 
+  useEffect(() => {
+    if (settings.soundEnabled) {
+      void preloadChessSounds();
+    }
+  }, [settings.soundEnabled]);
+
   // Subscribe live to active room via Firestore onSnapshot
   useEffect(() => {
     if (!activeRoom?.id) return;
     const unsub = subscribeToRoom(activeRoom.id, (room) => {
       if (!room) return;
+      const moveCount = room.sanMoves?.length ?? 0;
+      const isFinished = room.status === 'finished';
+      const prevSound = lastRoomSoundRef.current;
+
+      if (!prevSound || prevSound.roomId !== room.id) {
+        lastRoomSoundRef.current = { roomId: room.id, moveCount, finished: isFinished };
+      } else {
+        if (isFinished && !prevSound.finished) {
+          playChessSound('gameover', settings.soundEnabled);
+        } else if (moveCount > prevSound.moveCount && firebaseUser) {
+          const myColor: PieceColor = room.whiteId === firebaseUser.uid ? 'w' : 'b';
+          // After opponent moves, it becomes my turn again (my own move already played locally)
+          if (room.turn === myColor) {
+            const latestSan = room.sanMoves?.[moveCount - 1];
+            let inCheck = false;
+            try {
+              inCheck = new Chess(room.fen).inCheck();
+            } catch {
+              inCheck = false;
+            }
+            playChessSound(
+              classifyMoveSoundKind({ san: latestSan, inCheck }),
+              settings.soundEnabled,
+            );
+          }
+        }
+        lastRoomSoundRef.current = { roomId: room.id, moveCount, finished: isFinished };
+      }
+
       setActiveRoom(room);
       setWhiteClockMs(room.whiteTimeMs);
       setBlackClockMs(room.blackTimeMs);
@@ -81,7 +117,7 @@ export const PlayOnlinePage: React.FC = () => {
       }
     });
     return () => unsub();
-  }, [activeRoom?.id, firebaseUser, recordCompletedGame]);
+  }, [activeRoom?.id, firebaseUser, recordCompletedGame, settings.soundEnabled]);
 
   // Synchronized clock ticks anchored to server/room lastMoveAt
   useEffect(() => {
@@ -243,7 +279,15 @@ export const PlayOnlinePage: React.FC = () => {
     }
 
     const st = evaluateChessGameStatus(chess);
-    playChessSound(chess.inCheck() ? 'check' : move.captured ? 'capture' : 'move', settings.soundEnabled);
+    playChessSound(
+      classifyMoveSoundKind({
+        inCheck: chess.inCheck(),
+        flags: move.flags,
+        captured: move.captured,
+        san: move.san,
+      }),
+      settings.soundEnabled,
+    );
 
     await pushRoomUpdate(activeRoom.id, {
       fen: chess.fen(),

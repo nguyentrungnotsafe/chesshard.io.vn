@@ -48,6 +48,7 @@ import {
 import type { EngineScore, PieceColor, PieceType } from '../types/chess';
 import { classifyMove, formatScore } from '../utils/analysis';
 import { generateRuleBasedVietnameseExplanation } from '../utils/coach';
+import { classifyMoveSoundKind, playChessSound, preloadChessSounds } from '../utils/sound';
 
 const TRUNG_STRENGTHS = [
   { id: 'relaxed', label: 'Cơ bản (800)', skillLevel: 2, depth: 5, moveTimeMs: 320, limitStrength: true, uciElo: 800 },
@@ -173,6 +174,25 @@ export const CoachTrungPage: React.FC = () => {
   useEffect(() => {
     setCompletedLessons(loadCompletedLessons(firebaseUser?.uid));
   }, [firebaseUser?.uid]);
+
+  useEffect(() => {
+    if (settings.soundEnabled) {
+      void preloadChessSounds();
+    }
+  }, [settings.soundEnabled]);
+
+  const prevAnalyzeStepRef = useRef<{ nodesLen: number; idx: number }>({ nodesLen: 0, idx: 0 });
+  useEffect(() => {
+    const prev = prevAnalyzeStepRef.current;
+    prevAnalyzeStepRef.current = { nodesLen: analyzeNodes.length, idx: analyzeIdx };
+    if (mode !== 'analyze') return;
+    if (prev.nodesLen !== analyzeNodes.length) return;
+    if (analyzeIdx === prev.idx || analyzeIdx <= 0) return;
+    const node = analyzeNodes[analyzeIdx];
+    if (node?.san) {
+      playChessSound(classifyMoveSoundKind({ san: node.san }), settings.soundEnabled);
+    }
+  }, [analyzeIdx, analyzeNodes, mode, settings.soundEnabled]);
 
   // Lifecycle for Stockfish worker, pending timers & initial Gemini health status
   useEffect(() => {
@@ -457,7 +477,18 @@ export const CoachTrungPage: React.FC = () => {
       setPlaySanMoves((prev) => [...prev, played.san]);
       setActiveArrows([]);
 
+      playChessSound(
+        classifyMoveSoundKind({
+          inCheck: nextChess.inCheck(),
+          flags: played.flags,
+          captured: played.captured,
+          san: played.san,
+        }),
+        settings.soundEnabled,
+      );
+
       if (nextChess.isGameOver()) {
+        playChessSound('gameover', settings.soundEnabled);
         const endMsg = nextChess.isCheckmate()
           ? 'Chúc mừng bạn! Bạn đã chiếu hết anh Trung rồi, một ván cờ rất bản lĩnh!'
           : 'Ván cờ kết thúc hòa rồi. Cả hai anh em đã có một thế trận rất cân bằng!';
@@ -508,6 +539,19 @@ export const CoachTrungPage: React.FC = () => {
           setPlaySanMoves((prev) => [...prev, aiMoved.san]);
           setPlayEval(aiSearch.score);
           setIsAiMoving(false);
+
+          playChessSound(
+            classifyMoveSoundKind({
+              inCheck: replyChess.inCheck(),
+              flags: aiMoved.flags,
+              captured: aiMoved.captured,
+              san: aiMoved.san,
+            }),
+            settings.soundEnabled,
+          );
+          if (replyChess.isGameOver()) {
+            playChessSound('gameover', settings.soundEnabled);
+          }
 
           // Check player move quality for contextual arrow & feedback
           const evalAfterPlayer = aiSearch.score;
@@ -605,6 +649,7 @@ export const CoachTrungPage: React.FC = () => {
       playSanMoves.length,
       pushPlayCoachMessage,
       selectedStrength,
+      settings.soundEnabled,
     ],
   );
 
@@ -735,6 +780,16 @@ export const CoachTrungPage: React.FC = () => {
       setLessonFeedback(activeStep.successText);
       setLessonFeedbackTone('success');
       setActiveArrows(activeStep.arrows ?? []);
+
+      playChessSound(
+        classifyMoveSoundKind({
+          inCheck: chess.inCheck(),
+          flags: played.flags,
+          captured: played.captured,
+          san: played.san,
+        }),
+        settings.soundEnabled,
+      );
 
       const nextCompleted = Array.from(new Set([...completedLessons, activeLesson.id]));
       setCompletedLessons(nextCompleted);

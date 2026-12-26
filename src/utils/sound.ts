@@ -1,15 +1,130 @@
+import { buildPublicAssetUrl } from './aiCharacters';
+
+export type ChessSoundKind = 'move' | 'capture' | 'check' | 'castle' | 'gameover' | 'lowtime';
+
+export const CHESS_SFX_PATHS = {
+  moveA: 'audio/chess/move-a.mp3',
+  moveB: 'audio/chess/move-b.mp3',
+  castleRook: 'audio/chess/castle-rook.mp3',
+  capture: 'audio/chess/capture.mp3',
+} as const;
+
+type SfxKey = keyof typeof CHESS_SFX_PATHS;
+
 let audioCtx: AudioContext | null = null;
+const bufferCache = new Map<SfxKey, AudioBuffer>();
+let preloadPromise: Promise<void> | null = null;
+let moveToggle = false;
+let unlockListenerBound = false;
+
+export function resolveChessSfxUrl(relativePath: string, baseUrl = '/'): string {
+  return buildPublicAssetUrl(relativePath, baseUrl);
+}
+
+function getBaseUrl(): string {
+  try {
+    const env = (import.meta as unknown as { env?: { BASE_URL?: string } }).env;
+    return env?.BASE_URL || '/';
+  } catch {
+    return '/';
+  }
+}
+
+export function classifyMoveSoundKind(move: {
+  inCheck?: boolean;
+  san?: string;
+  flags?: string;
+  captured?: string | null;
+}): 'check' | 'castle' | 'capture' | 'move' {
+  if (move.inCheck || (move.san && (move.san.includes('+') || move.san.includes('#')))) {
+    return 'check';
+  }
+  if (
+    (move.flags && (move.flags.includes('k') || move.flags.includes('q'))) ||
+    (move.san && move.san.includes('O-O'))
+  ) {
+    return 'castle';
+  }
+  if (move.captured || (move.san && move.san.includes('x'))) {
+    return 'capture';
+  }
+  return 'move';
+}
 
 function getCtx(): AudioContext | null {
   if (typeof window === 'undefined') return null;
   if (!audioCtx) {
-    const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const Ctx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (Ctx) audioCtx = new Ctx();
   }
   if (audioCtx?.state === 'suspended') {
     audioCtx.resume().catch(() => {});
   }
   return audioCtx;
+}
+
+export function preloadChessSounds(): Promise<void> {
+  if (typeof window === 'undefined' || typeof fetch !== 'function') {
+    return Promise.resolve();
+  }
+  if (bufferCache.size === Object.keys(CHESS_SFX_PATHS).length) {
+    return Promise.resolve();
+  }
+  if (preloadPromise) return preloadPromise;
+
+  const ctx = getCtx();
+  if (!ctx) return Promise.resolve();
+
+  const base = getBaseUrl();
+  const entries = Object.entries(CHESS_SFX_PATHS) as Array<[SfxKey, string]>;
+
+  preloadPromise = Promise.all(
+    entries.map(async ([key, relPath]) => {
+      if (bufferCache.has(key)) return;
+      try {
+        const res = await fetch(resolveChessSfxUrl(relPath, base));
+        if (!res.ok) return;
+        const arr = await res.arrayBuffer();
+        const decoded = await ctx.decodeAudioData(arr.slice(0));
+        bufferCache.set(key, decoded);
+      } catch {
+        // Ignore individual decode/fetch failures and fall back to synthesized tones
+      }
+    }),
+  )
+    .then(() => undefined)
+    .finally(() => {
+      if (bufferCache.size < entries.length) {
+        preloadPromise = null;
+      }
+    });
+
+  return preloadPromise;
+}
+
+if (typeof window !== 'undefined' && !unlockListenerBound) {
+  unlockListenerBound = true;
+  const warm = () => {
+    void preloadChessSounds();
+  };
+  window.addEventListener('pointerdown', warm, { once: true, passive: true });
+  window.addEventListener('keydown', warm, { once: true, passive: true });
+}
+
+function playBuffer(key: SfxKey, gainVal = 0.95, delaySec = 0): boolean {
+  const ctx = getCtx();
+  const buffer = bufferCache.get(key);
+  if (!ctx || !buffer) return false;
+  const source = ctx.createBufferSource();
+  const gain = ctx.createGain();
+  source.buffer = buffer;
+  gain.gain.setValueAtTime(gainVal, ctx.currentTime + delaySec);
+  source.connect(gain);
+  gain.connect(ctx.destination);
+  source.start(ctx.currentTime + delaySec);
+  return true;
 }
 
 function playTone(freq: number, duration: number, type: OscillatorType = 'sine', gainVal = 0.08): void {
@@ -28,23 +143,38 @@ function playTone(freq: number, duration: number, type: OscillatorType = 'sine',
   osc.stop(now + duration);
 }
 
-export function playChessSound(
-  kind: 'move' | 'capture' | 'check' | 'castle' | 'gameover' | 'lowtime',
-  enabled: boolean,
-): void {
+export function playChessSound(kind: ChessSoundKind, enabled: boolean): void {
   if (!enabled) return;
   try {
     switch (kind) {
-      case 'move':
-        playTone(320, 0.07, 'triangle', 0.07);
+      case 'move': {
+        moveToggle = !moveToggle;
+        const key: SfxKey = moveToggle ? 'moveA' : 'moveB';
+        if (!playBuffer(key, 0.95)) {
+          void preloadChessSounds();
+          playTone(320, 0.07, 'triangle', 0.07);
+        }
         break;
-      case 'capture':
-        playTone(190, 0.11, 'sawtooth', 0.07);
+      }
+      case 'capture': {
+        if (!playBuffer('capture', 1.0)) {
+          void preloadChessSounds();
+          playTone(190, 0.11, 'sawtooth', 0.07);
+        }
         break;
-      case 'castle':
-        playTone(280, 0.07, 'triangle', 0.07);
-        setTimeout(() => playTone(380, 0.09, 'triangle', 0.07), 85);
+      }
+      case 'castle': {
+        const playedFirst = playBuffer('moveA', 0.92, 0);
+        const playedSecond = playBuffer('castleRook', 0.88, 0.095);
+        if (!playedFirst || !playedSecond) {
+          void preloadChessSounds();
+          if (!playedFirst) {
+            playTone(280, 0.07, 'triangle', 0.07);
+            setTimeout(() => playTone(380, 0.09, 'triangle', 0.07), 85);
+          }
+        }
         break;
+      }
       case 'check':
         playTone(520, 0.12, 'square', 0.05);
         break;
