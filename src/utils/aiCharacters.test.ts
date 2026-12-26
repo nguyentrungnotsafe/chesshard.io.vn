@@ -1,12 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import {
   AI_CHARACTERS,
   buildPublicAssetUrl,
   formatAiOpponentLabel,
   getAiCharacterById,
   getAiCharacterByPlayerId,
+  pickCharacterLine,
   pickCharacterReaction,
+  pickNormalMoveLine,
   resolveAiOpponent,
 } from './aiCharacters';
 import { AI_LEVELS } from './constants';
@@ -17,8 +21,8 @@ test('buildPublicAssetUrl supports root and GitHub Pages subpath bases', () => {
     '/assets/aistudio/Locket_1798288012602_88_99a1e1c9.webp',
   );
   assert.equal(
-    buildPublicAssetUrl('/assets/aistudio/Locket_1798288012602_88_99a1e1c9.webp', '/chesshard.io.vn/'),
-    '/chesshard.io.vn/assets/aistudio/Locket_1798288012602_88_99a1e1c9.webp',
+    buildPublicAssetUrl('/assets/aistudio/Tho_i_008_929902e7.m4a', '/chesshard.io.vn/'),
+    '/chesshard.io.vn/assets/aistudio/Tho_i_008_929902e7.m4a',
   );
   assert.equal(
     buildPublicAssetUrl('assets/aistudio/avatar.webp', '/chesshard.io.vn'),
@@ -26,7 +30,7 @@ test('buildPublicAssetUrl supports root and GitHub Pages subpath bases', () => {
   );
 });
 
-test('AI_CHARACTERS includes Nguyễn Trung with ELO 563 and attached avatar path', () => {
+test('AI_CHARACTERS includes Nguyễn Trung with ELO 563 and all 11 recorded voice clips on disk', () => {
   const trung = getAiCharacterById('nguyen_trung');
   assert.ok(trung);
   assert.equal(trung.name, 'Nguyễn Trung');
@@ -34,7 +38,52 @@ test('AI_CHARACTERS includes Nguyễn Trung with ELO 563 and attached avatar pat
   assert.equal(trung.avatarPublicPath, 'assets/aistudio/Locket_1798288012602_88_99a1e1c9.webp');
   assert.equal(trung.difficulty.skillLevel, 0);
   assert.equal(trung.difficulty.estimatedLabel, '563');
+
+  const allVoiced = Object.values(trung.reactions)
+    .flat()
+    .map((l) => l.audioPublicPath)
+    .filter((p): p is string => Boolean(p));
+
+  assert.equal(allVoiced.length, 11);
+  assert.equal(new Set(allVoiced).size, 11);
+  for (const rel of allVoiced) {
+    const diskPath = path.resolve(process.cwd(), 'public', rel);
+    assert.equal(fs.existsSync(diskPath), true, `Missing voice asset: ${diskPath}`);
+  }
   assert.ok(AI_CHARACTERS.length >= 1);
+});
+
+test('pickCharacterLine avoids repeating the last audio clip back-to-back', () => {
+  const trung = getAiCharacterById('nguyen_trung');
+  assert.ok(trung);
+
+  const firstCap = pickCharacterLine(trung, 'capture', { random: () => 0 });
+  const nextCap = pickCharacterLine(trung, 'capture', {
+    avoidAudioPath: firstCap.audioPublicPath,
+    random: () => 0,
+  });
+  assert.notEqual(nextCap.audioPublicPath, firstCap.audioPublicPath);
+
+  const firstLost = pickCharacterLine(trung, 'playerCaptures', { random: () => 0 });
+  const nextLost = pickCharacterLine(trung, 'playerCaptures', {
+    avoidAudioPath: firstLost.audioPublicPath,
+    random: () => 0,
+  });
+  assert.equal(firstLost.audioPublicPath, 'assets/aistudio/Tho_i_016_3bb14a36.m4a');
+  assert.equal(nextLost.audioPublicPath, 'assets/aistudio/Tho_i_019_400ecf1c.m4a');
+});
+
+test('pickNormalMoveLine paces and rotates voiced taunts without consecutive repeats', () => {
+  const trung = getAiCharacterById('nguyen_trung');
+  assert.ok(trung);
+  const m2 = pickNormalMoveLine(trung, 2, { random: () => 0 });
+  assert.equal(m2.audioPublicPath, 'assets/aistudio/Tho_i_013_5e8895ee.m4a');
+
+  const m4 = pickNormalMoveLine(trung, 4, { avoidAudioPath: m2.audioPublicPath, random: () => 0 });
+  assert.equal(m4.audioPublicPath, 'assets/aistudio/Tho_i_018_9fef4b0d.m4a');
+
+  const m5 = pickNormalMoveLine(trung, 5, { avoidAudioPath: m4.audioPublicPath });
+  assert.equal(m5.audioPublicPath, undefined);
 });
 
 test('getAiCharacterByPlayerId resolves bot_ prefixed IDs only', () => {
@@ -65,12 +114,12 @@ test('formatAiOpponentLabel handles character, standard level, and extreme level
   assert.equal(formatAiOpponentLabel(null, AI_LEVELS[15]), 'CHESSHARD EXTREME (4000+)');
 });
 
-test('pickCharacterReaction returns valid deterministic Vietnamese lines', () => {
+test('pickCharacterLine and pickCharacterReaction return valid deterministic Vietnamese lines', () => {
   const trung = getAiCharacterById('nguyen_trung');
   assert.ok(trung);
-  const startLine = pickCharacterReaction(trung, 'start', 0);
-  assert.equal(startLine, trung.reactions.start[0]);
-  const captureLine = pickCharacterReaction(trung, 'capture', 1);
-  assert.equal(captureLine, trung.reactions.capture[1]);
+  const startLine = pickCharacterLine(trung, 'start', 0);
+  assert.equal(startLine.text, trung.reactions.start[0].text);
+  assert.equal(startLine.audioPublicPath, 'assets/aistudio/Tho_i_008_929902e7.m4a');
+  assert.equal(pickCharacterReaction(trung, 'capture', 0), trung.reactions.capture[0].text);
   assert.ok(pickCharacterReaction(trung, 'playerWins').length > 0);
 });

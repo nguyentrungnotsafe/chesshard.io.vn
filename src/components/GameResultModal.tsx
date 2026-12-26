@@ -1,7 +1,11 @@
 import React from 'react';
-import { Award, BarChart3, Download, Home, RotateCcw } from 'lucide-react';
+import { Award, BarChart3, Download, Home, RotateCcw, Volume2 } from 'lucide-react';
 import type { SavedGame } from '../types/chess';
-import { getAiCharacterByPlayerId, pickCharacterReaction } from '../utils/aiCharacters';
+import {
+  getAiCharacterByPlayerId,
+  pickCharacterLine,
+  type AICharacterLine,
+} from '../utils/aiCharacters';
 import { TERMINATION_LABELS_VI } from '../utils/constants';
 import { AiCharacterAvatar } from './AiCharacterAvatar';
 
@@ -11,6 +15,7 @@ interface GameResultModalProps {
   onRematch: () => void;
   onDownloadPgn: () => void;
   onHome: () => void;
+  onPlayCharacterLine?: (line: AICharacterLine) => void;
 }
 
 export const GameResultModal: React.FC<GameResultModalProps> = ({
@@ -19,6 +24,7 @@ export const GameResultModal: React.FC<GameResultModalProps> = ({
   onRematch,
   onDownloadPgn,
   onHome,
+  onPlayCharacterLine,
 }) => {
   const isDraw = game.result === 'draw';
   const userWon =
@@ -42,12 +48,12 @@ export const GameResultModal: React.FC<GameResultModalProps> = ({
   const opponentId = game.userColor === 'w' ? game.blackId : game.whiteId;
   const aiCharacter = game.mode === 'ai' ? getAiCharacterByPlayerId(opponentId) : null;
   const characterClosingLine = aiCharacter
-    ? pickCharacterReaction(
+    ? pickCharacterLine(
         aiCharacter,
         isDraw ? 'draw' : userWon ? 'playerWins' : 'characterWins',
         game.moveCount,
       )
-    : '';
+    : null;
 
   const mins = Math.floor(game.durationSeconds / 60);
   const secs = game.durationSeconds % 60;
@@ -74,10 +80,22 @@ export const GameResultModal: React.FC<GameResultModalProps> = ({
           <p className="text-[13.5px] text-[#848E9E]">
             {TERMINATION_LABELS_VI[game.terminationReason] ?? game.terminationReason}
           </p>
-          {aiCharacter && characterClosingLine && (
-            <p className="text-[13px] text-[#B0B7C3] max-w-xs mx-auto pt-1 leading-relaxed">
-              “{characterClosingLine}”
-            </p>
+          {aiCharacter && characterClosingLine?.text && (
+            <div className="space-y-2 pt-1">
+              <p className="text-[13px] text-[#B0B7C3] max-w-xs mx-auto leading-relaxed">
+                “{characterClosingLine.text}”
+              </p>
+              {characterClosingLine.audioPublicPath && onPlayCharacterLine && (
+                <button
+                  type="button"
+                  onClick={() => onPlayCharacterLine(characterClosingLine)}
+                  className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#6BB0FF] hover:text-[#98C8FF] transition-colors cursor-pointer"
+                >
+                  <Volume2 className="w-3.5 h-3.5" />
+                  <span>Nghe lại lời thoại</span>
+                </button>
+              )}
+            </div>
           )}
         </div>
 

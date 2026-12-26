@@ -10,11 +10,16 @@ import {
   Lightbulb,
   Maximize2,
   Minimize2,
+  Play,
   RotateCcw,
+  Square,
   Undo2,
+  Volume2,
+  VolumeX,
   Cpu,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { useCharacterVoice } from '../hooks/useCharacterVoice';
 import { sharedStockfish } from '../engine/stockfishEngine';
 import {
   loadActiveAiDraft,
@@ -31,8 +36,10 @@ import {
   AI_CHARACTERS,
   formatAiOpponentLabel,
   getAiCharacterById,
-  pickCharacterReaction,
+  pickCharacterLine,
+  pickNormalMoveLine,
   resolveAiOpponent,
+  type AICharacterLine,
 } from '../utils/aiCharacters';
 import {
   AI_LEVELS,
@@ -91,11 +98,18 @@ export const PlayAIPage: React.FC = () => {
   const [engineThinking, setEngineThinking] = useState(false);
   const [engineInfo, setEngineInfo] = useState<EngineInfo | null>(null);
   const [engineError, setEngineError] = useState<string | null>(null);
-  const [characterNote, setCharacterNote] = useState<string>('');
+  const [characterLine, setCharacterLine] = useState<AICharacterLine | null>(null);
   const [hintMove, setHintMove] = useState<{ uci: string; san: string } | null>(null);
   const [completedGame, setCompletedGame] = useState<SavedGame | null>(null);
   const [confirmResignOpen, setConfirmResignOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const {
+    voiceEnabled,
+    isPlaying: isCharacterSpeaking,
+    playLine: playCharacterLine,
+    stop: stopCharacterVoice,
+    toggleVoice: toggleCharacterVoice,
+  } = useCharacterVoice(settings.soundEnabled);
 
   // Clocks
   const [whiteTimeMs, setWhiteTimeMs] = useState(600000);
@@ -107,6 +121,8 @@ export const PlayAIPage: React.FC = () => {
   const autoStartedRef = useRef(false);
   const lastMoveByAiRef = useRef(false);
   const delayTimerRef = useRef<number | null>(null);
+  const lastCharacterAudioRef = useRef<string | null>(null);
+  const userMoveVoicedRef = useRef(false);
 
   const resolvedOpponent = useMemo(
     () => resolveAiOpponent(selectedCharacterId, selectedLevel, AI_LEVELS),
@@ -144,6 +160,17 @@ export const PlayAIPage: React.FC = () => {
       playChessSound('gameover', settings.soundEnabled);
 
       const chess = chessRef.current;
+      if (selectedCharacter) {
+        const trigger =
+          winner === 'draw' ? 'draw' : winner === userColor ? 'playerWins' : 'characterWins';
+        const line = pickCharacterLine(selectedCharacter, trigger, {
+          avoidAudioPath: lastCharacterAudioRef.current,
+        });
+        if (line.audioPublicPath) lastCharacterAudioRef.current = line.audioPublicPath;
+        setCharacterLine(line);
+        playCharacterLine(line);
+      }
+
       const result: SavedGame['result'] =
         winner === 'draw' ? 'draw' : winner === 'w' ? 'white_win' : 'black_win';
       const userLabel = profile?.displayName ?? 'Khách';
@@ -184,9 +211,11 @@ export const PlayAIPage: React.FC = () => {
     [
       activeTimeControl,
       firebaseUser?.uid,
+      playCharacterLine,
       profile?.displayName,
       recordCompletedGame,
       resolvedOpponent,
+      selectedCharacter,
       selectedDiff.level,
       settings.soundEnabled,
       startedAt,
@@ -274,19 +303,34 @@ export const PlayAIPage: React.FC = () => {
         else if (move.captured) playChessSound('capture', settings.soundEnabled);
         else playChessSound('move', settings.soundEnabled);
 
-        if (selectedCharacter) {
-          const trigger = chess.inCheck()
-            ? 'givesCheck'
-            : move.captured
-            ? 'capture'
-            : 'move';
-          setCharacterNote(pickCharacterReaction(selectedCharacter, trigger, chess.history().length));
-        }
-
         const status = evaluateChessGameStatus(chess);
         if (status.ended && status.winner && status.reason) {
           await finishGame(status.winner, status.reason);
         } else {
+          if (selectedCharacter) {
+            const hadUserVoice = userMoveVoicedRef.current;
+            userMoveVoicedRef.current = false;
+            const line = chess.inCheck()
+              ? pickCharacterLine(selectedCharacter, 'givesCheck', {
+                  avoidAudioPath: lastCharacterAudioRef.current,
+                })
+              : move.captured
+              ? pickCharacterLine(selectedCharacter, 'capture', {
+                  avoidAudioPath: lastCharacterAudioRef.current,
+                })
+              : hadUserVoice
+              ? null
+              : pickNormalMoveLine(selectedCharacter, chess.history().length, {
+                  avoidAudioPath: lastCharacterAudioRef.current,
+                });
+            if (line) {
+              setCharacterLine(line);
+              if (line.audioPublicPath) {
+                lastCharacterAudioRef.current = line.audioPublicPath;
+                playCharacterLine(line);
+              }
+            }
+          }
           saveActiveAiDraft({
             fen: chess.fen(),
             pgn: chess.pgn(),
@@ -315,6 +359,7 @@ export const PlayAIPage: React.FC = () => {
       blackTimeMs,
       finishGame,
       hintsEnabled,
+      playCharacterLine,
       selectedCharacter,
       selectedDiff,
       settings.soundEnabled,
@@ -385,7 +430,19 @@ export const PlayAIPage: React.FC = () => {
     setBlackTimeMs(initMs);
     const now = Date.now();
     setStartedAt(now);
-    setCharacterNote(selectedCharacter ? pickCharacterReaction(selectedCharacter, 'start') : '');
+    userMoveVoicedRef.current = false;
+    lastCharacterAudioRef.current = null;
+    if (selectedCharacter) {
+      const openingLine = pickCharacterLine(selectedCharacter, 'start', 0);
+      if (openingLine.audioPublicPath) {
+        lastCharacterAudioRef.current = openingLine.audioPublicPath;
+      }
+      setCharacterLine(openingLine);
+      playCharacterLine(openingLine);
+    } else {
+      setCharacterLine(null);
+      stopCharacterVoice();
+    }
     setPhase('playing');
     saveActiveAiDraft({
       fen: chessRef.current.fen(),
@@ -436,7 +493,9 @@ export const PlayAIPage: React.FC = () => {
     setStartedAt(savedDraft.startedAt);
     setFen(c.fen());
     setSanHistory(c.history());
-    setCharacterNote(draftChar ? pickCharacterReaction(draftChar, 'start', 0) : '');
+    userMoveVoicedRef.current = false;
+    lastCharacterAudioRef.current = null;
+    setCharacterLine(draftChar ? pickCharacterLine(draftChar, 'start', 0) : null);
     const hist = c.history({ verbose: true });
     const last = hist[hist.length - 1];
     setLastMove(last ? { from: last.from, to: last.to } : null);
@@ -469,12 +528,8 @@ export const PlayAIPage: React.FC = () => {
       setSanHistory(chess.history());
       setHintMove(null);
 
-      if (chess.inCheck()) {
-        playChessSound('check', settings.soundEnabled);
-        if (selectedCharacter) {
-          setCharacterNote(pickCharacterReaction(selectedCharacter, 'getsChecked', chess.history().length));
-        }
-      } else if (move.flags.includes('k') || move.flags.includes('q')) playChessSound('castle', settings.soundEnabled);
+      if (chess.inCheck()) playChessSound('check', settings.soundEnabled);
+      else if (move.flags.includes('k') || move.flags.includes('q')) playChessSound('castle', settings.soundEnabled);
       else if (move.captured) playChessSound('capture', settings.soundEnabled);
       else playChessSound('move', settings.soundEnabled);
 
@@ -482,6 +537,27 @@ export const PlayAIPage: React.FC = () => {
       if (status.ended && status.winner && status.reason) {
         finishGame(status.winner, status.reason);
         return true;
+      }
+
+      userMoveVoicedRef.current = false;
+      if (selectedCharacter) {
+        const line = chess.inCheck()
+          ? pickCharacterLine(selectedCharacter, 'getsChecked', {
+              avoidAudioPath: lastCharacterAudioRef.current,
+            })
+          : move.captured
+          ? pickCharacterLine(selectedCharacter, 'playerCaptures', {
+              avoidAudioPath: lastCharacterAudioRef.current,
+            })
+          : null;
+        if (line) {
+          setCharacterLine(line);
+          if (line.audioPublicPath) {
+            lastCharacterAudioRef.current = line.audioPublicPath;
+            userMoveVoicedRef.current = true;
+            playCharacterLine(line);
+          }
+        }
       }
 
       const runId = ++activeRunIdRef.current;
@@ -1002,16 +1078,53 @@ export const PlayAIPage: React.FC = () => {
         {/* Right: Move List + Controls */}
         <div className="lg:col-span-5 xl:col-span-4 space-y-4 w-full">
           <div className="bg-[#0A0E16] border border-white/[0.08] rounded-[8px] p-5 space-y-4">
-            {selectedCharacter && characterNote && (
+            {selectedCharacter && characterLine && (
               <div className="flex items-start gap-3 pb-4 border-b border-white/[0.08]">
-                <AiCharacterAvatar character={selectedCharacter} size={36} rounded="full" active={engineThinking} />
-                <div className="min-w-0 flex-1 space-y-0.5">
-                  <p className="text-[12px] text-[#7D8696]">
-                    <span className="font-medium text-[#F2F0EC]">{selectedCharacter.name}</span>
-                    <span aria-hidden="true"> · </span>
-                    <span className="font-mono-num">ELO {selectedCharacter.elo}</span>
-                  </p>
-                  <p className="text-[13px] text-[#D8DCE3] leading-snug">{characterNote}</p>
+                <AiCharacterAvatar character={selectedCharacter} size={38} rounded="full" active={engineThinking || isCharacterSpeaking} />
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[12px] text-[#7D8696] truncate">
+                      <span className="font-medium text-[#F2F0EC]">{selectedCharacter.name}</span>
+                      <span aria-hidden="true"> · </span>
+                      <span className="font-mono-num">ELO {selectedCharacter.elo}</span>
+                    </p>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {characterLine.audioPublicPath && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            isCharacterSpeaking
+                              ? stopCharacterVoice()
+                              : playCharacterLine(characterLine, { force: true })
+                          }
+                          aria-label={isCharacterSpeaking ? 'Dừng lời thoại' : 'Nghe lại lời thoại'}
+                          className="inline-flex items-center gap-1 px-2 py-1 text-[11.5px] font-medium text-[#6BB0FF] hover:text-[#98C8FF] transition-colors whitespace-nowrap"
+                        >
+                          {isCharacterSpeaking ? (
+                            <>
+                              <Square className="w-3 h-3 fill-current" />
+                              <span>Dừng</span>
+                            </>
+                          ) : (
+                            <>
+                              <Play className="w-3 h-3 fill-current" />
+                              <span>Nghe lại</span>
+                            </>
+                          )}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={toggleCharacterVoice}
+                        aria-label={voiceEnabled ? 'Tắt giọng nhân vật' : 'Bật giọng nhân vật'}
+                        title={voiceEnabled ? 'Tắt giọng nhân vật' : 'Bật giọng nhân vật'}
+                        className="p-1.5 text-[#7D8696] hover:text-[#F2F0EC] transition-colors"
+                      >
+                        {voiceEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+                      </button>
+                    </div>
+                  </div>
+                  <p className="text-[13px] text-[#D8DCE3] leading-snug">“{characterLine.text}”</p>
                 </div>
               </div>
             )}
@@ -1127,7 +1240,10 @@ export const PlayAIPage: React.FC = () => {
             <div className="grid grid-cols-2 gap-2 pt-1">
               <button
                 type="button"
-                onClick={() => setPhase('setup')}
+                onClick={() => {
+                  stopCharacterVoice();
+                  setPhase('setup');
+                }}
                 className="ch-btn-ghost rounded-[6px] py-2.5 text-[12.5px] text-[#A4ACB9] min-h-[42px]"
               >
                 Ván mới
@@ -1187,6 +1303,7 @@ export const PlayAIPage: React.FC = () => {
           onRematch={() => startNewGame(userColor)}
           onDownloadPgn={handleExportPgn}
           onHome={() => navigate('/')}
+          onPlayCharacterLine={(line) => playCharacterLine(line, { force: true })}
         />
       )}
     </div>
