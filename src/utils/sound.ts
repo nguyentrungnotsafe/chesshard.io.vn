@@ -235,6 +235,15 @@ export function mapFirebaseErrorVi(error: unknown): string {
   if (msg.includes('auth/invalid-email')) {
     return 'Địa chỉ email không hợp lệ.';
   }
+  if (msg.includes('auth/requires-recent-login')) {
+    return 'Vui lòng đăng nhập lại để xác minh bảo mật trước khi đổi mật khẩu.';
+  }
+  if (msg.includes('auth/provider-already-linked')) {
+    return 'Tài khoản này đã được cài đặt mật khẩu trước đó.';
+  }
+  if (msg.includes('auth/credential-already-in-use')) {
+    return 'Thông tin đăng nhập này đã được liên kết với một tài khoản khác.';
+  }
   if (msg.includes('auth/too-many-requests')) {
     return 'Bạn đã thử quá nhiều lần. Vui lòng đợi ít phút rồi thử lại.';
   }

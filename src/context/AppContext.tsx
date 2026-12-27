@@ -1,12 +1,17 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import {
+  EmailAuthProvider,
+  linkWithCredential,
   onAuthStateChanged,
+  reauthenticateWithCredential,
+  reauthenticateWithPopup,
   signOut,
   signInWithPopup,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   sendEmailVerification,
   sendPasswordResetEmail,
+  updatePassword,
   updateProfile,
   deleteUser,
   type User,
@@ -20,6 +25,7 @@ import {
   testFirestoreConnection,
 } from '../services/firebase';
 import {
+  changeUsername,
   deleteAccountData,
   ensureUserProfiles,
   fetchUserGames,
@@ -51,7 +57,10 @@ interface AppContextValue {
   registerWithEmail: (params: { username: string; email: string; password: string }) => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
   logout: () => Promise<void>;
-  updateUserProfile: (updates: Partial<Pick<PublicProfile, 'displayName' | 'photoURL' | 'country' | 'isPublic' | 'strongestAiDefeated'>>) => Promise<void>;
+  hasPasswordProvider: boolean;
+  updateUserProfile: (updates: Partial<Pick<PublicProfile, 'username' | 'displayName' | 'photoURL' | 'country' | 'isPublic' | 'strongestAiDefeated'>>) => Promise<void>;
+  setAccountPassword: (newPassword: string) => Promise<void>;
+  changeAccountPassword: (currentPassword: string, newPassword: string) => Promise<void>;
   deleteCurrentAccount: () => Promise<void>;
 }
 
@@ -279,12 +288,109 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast('Đã đăng xuất tài khoản.', 'info');
   }, [showToast]);
 
+  const [authProviderTick, setAuthProviderTick] = useState(0);
+  const hasPasswordProvider = React.useMemo(
+    () => Boolean(firebaseUser?.providerData.some((p) => p.providerId === 'password')),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [firebaseUser, authProviderTick],
+  );
+
   const updateUserProfile = useCallback(
-    async (updates: Partial<Pick<PublicProfile, 'displayName' | 'photoURL' | 'country' | 'isPublic' | 'strongestAiDefeated'>>) => {
-      if (!firebaseUser) return;
-      await updateProfileInfo(firebaseUser.uid, updates);
-      setProfile((prev) => (prev ? { ...prev, ...updates } : prev));
+    async (updates: Partial<Pick<PublicProfile, 'username' | 'displayName' | 'photoURL' | 'country' | 'isPublic' | 'strongestAiDefeated'>>) => {
+      if (!firebaseUser || !profile) return;
+
+      let nextUsername = profile.username;
+      if (updates.username !== undefined && updates.username.trim() !== profile.username) {
+        nextUsername = await changeUsername(firebaseUser.uid, profile.username, updates.username);
+      }
+
+      const { username: _unused, ...restUpdates } = updates;
+      void _unused;
+      if (Object.keys(restUpdates).length > 0) {
+        await updateProfileInfo(firebaseUser.uid, restUpdates);
+      }
+
+      const authPatch: { displayName?: string; photoURL?: string } = {};
+      if (restUpdates.displayName !== undefined) authPatch.displayName = restUpdates.displayName.trim().slice(0, 60);
+      if (restUpdates.photoURL !== undefined) {
+        const cleanUrl = restUpdates.photoURL.trim();
+        if (!cleanUrl || /^https?:\/\//i.test(cleanUrl)) {
+          authPatch.photoURL = cleanUrl;
+        }
+      }
+      if (Object.keys(authPatch).length > 0) {
+        await updateProfile(firebaseUser, authPatch).catch(() => {});
+      }
+
+      setProfile((prev) =>
+        prev
+          ? {
+              ...prev,
+              ...restUpdates,
+              username: nextUsername,
+              displayName: restUpdates.displayName !== undefined ? restUpdates.displayName.trim().slice(0, 60) : prev.displayName,
+              photoURL: restUpdates.photoURL !== undefined ? restUpdates.photoURL.trim() : prev.photoURL,
+            }
+          : prev,
+      );
       showToast('Đã cập nhật hồ sơ cá nhân.', 'success');
+    },
+    [firebaseUser, profile, showToast],
+  );
+
+  const setAccountPassword = useCallback(
+    async (newPassword: string) => {
+      if (!firebaseUser) throw new Error('Bạn chưa đăng nhập.');
+      const email = firebaseUser.email;
+      if (!email) throw new Error('Tài khoản này chưa có địa chỉ email để cài mật khẩu.');
+      if (newPassword.length < 6) throw new Error('Mật khẩu cần ít nhất 6 ký tự.');
+
+      const credential = EmailAuthProvider.credential(email, newPassword);
+      try {
+        await linkWithCredential(firebaseUser, credential);
+      } catch (err) {
+        const code = err instanceof Error ? err.message : String(err);
+        if (code.includes('auth/requires-recent-login')) {
+          await reauthenticateWithPopup(firebaseUser, googleProvider);
+          await linkWithCredential(firebaseUser, credential);
+        } else {
+          throw new Error(mapFirebaseErrorVi(err));
+        }
+      }
+      await firebaseUser.reload().catch(() => {});
+      setFirebaseUser(auth.currentUser);
+      setAuthProviderTick((n) => n + 1);
+      showToast('Đã cài đặt mật khẩu thành công. Bạn có thể đăng nhập bằng Email và mật khẩu.', 'success');
+    },
+    [firebaseUser, showToast],
+  );
+
+  const changeAccountPassword = useCallback(
+    async (currentPassword: string, newPassword: string) => {
+      if (!firebaseUser) throw new Error('Bạn chưa đăng nhập.');
+      const email = firebaseUser.email;
+      if (!email) throw new Error('Không tìm thấy email tài khoản.');
+      if (!currentPassword) throw new Error('Vui lòng nhập mật khẩu hiện tại.');
+      if (newPassword.length < 6) throw new Error('Mật khẩu mới cần ít nhất 6 ký tự.');
+      if (currentPassword === newPassword) throw new Error('Mật khẩu mới phải khác mật khẩu hiện tại.');
+
+      const credential = EmailAuthProvider.credential(email, currentPassword);
+      try {
+        await reauthenticateWithCredential(firebaseUser, credential);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (msg.includes('auth/invalid-credential') || msg.includes('auth/wrong-password')) {
+          throw new Error('Mật khẩu hiện tại không chính xác.');
+        }
+        throw new Error(mapFirebaseErrorVi(err));
+      }
+
+      try {
+        await updatePassword(firebaseUser, newPassword);
+      } catch (err) {
+        throw new Error(mapFirebaseErrorVi(err));
+      }
+      showToast('Đổi mật khẩu thành công.', 'success');
     },
     [firebaseUser, showToast],
   );
@@ -319,7 +425,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         registerWithEmail,
         resetPassword,
         logout,
+        hasPasswordProvider,
         updateUserProfile,
+        setAccountPassword,
+        changeAccountPassword,
         deleteCurrentAccount,
       }}
     >

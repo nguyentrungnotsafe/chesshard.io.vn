@@ -31,6 +31,7 @@ import type {
 } from '../types/chess';
 import { DEFAULT_SETTINGS, INITIAL_ELO, LEADERBOARD_MIN_RANKED_GAMES } from '../utils/constants';
 import { sortLeaderboardEntries } from '../utils/elo';
+import { isSafePhotoUrl, normalizeCountryCode } from '../utils/country';
 import { db, handleFirestoreError, OperationType } from './firebase';
 
 function makeEmptyBucket() {
@@ -202,6 +203,79 @@ export async function ensureUserProfiles(params: {
   };
 }
 
+export async function changeUsername(
+  uid: string,
+  oldUsername: string,
+  newUsername: string,
+): Promise<string> {
+  const cleanNew = newUsername.trim();
+  if (!/^[a-zA-Z0-9_]{3,24}$/.test(cleanNew)) {
+    throw new Error('Tên người dùng chỉ gồm chữ cái không dấu, số và dấu gạch dưới (3–24 ký tự).');
+  }
+  const oldNorm = normalizeUsername(oldUsername);
+  const newNorm = cleanNew.toLowerCase();
+
+  if (cleanNew === oldUsername) {
+    return oldUsername;
+  }
+
+  try {
+    await runTransaction(db, async (tx) => {
+      const pubRef = doc(db, 'publicProfiles', uid);
+      const privRef = doc(db, 'users', uid);
+      const newClaimRef = doc(db, 'usernames', newNorm);
+      const oldClaimRef = oldNorm ? doc(db, 'usernames', oldNorm) : null;
+
+      let newClaimExists = false;
+      let oldClaimOwned = false;
+      if (newNorm !== oldNorm) {
+        const claimSnap = await tx.get(newClaimRef);
+        if (claimSnap.exists() && claimSnap.data().uid !== uid) {
+          throw new Error('USERNAME_TAKEN');
+        }
+        newClaimExists = claimSnap.exists();
+        if (oldClaimRef) {
+          const oldClaimSnap = await tx.get(oldClaimRef);
+          oldClaimOwned = oldClaimSnap.exists() && oldClaimSnap.data().uid === uid;
+        }
+      }
+
+      if (newNorm !== oldNorm && !newClaimExists) {
+        tx.set(newClaimRef, {
+          uid,
+          username: cleanNew,
+          createdAt: serverTimestamp(),
+        });
+      }
+
+      tx.update(privRef, {
+        username: cleanNew,
+        normalizedUsername: newNorm,
+        updatedAt: serverTimestamp(),
+      });
+      tx.update(pubRef, {
+        username: cleanNew,
+        updatedAt: serverTimestamp(),
+      });
+
+      if (newNorm !== oldNorm && oldClaimRef && oldClaimOwned) {
+        tx.delete(oldClaimRef);
+      }
+    });
+    return cleanNew;
+  } catch (err) {
+    if (err instanceof Error) {
+      if (err.message === 'USERNAME_TAKEN') {
+        throw new Error('Tên người dùng đã tồn tại. Vui lòng chọn tên khác.');
+      }
+      if (err.message.includes('chỉ gồm')) {
+        throw err;
+      }
+    }
+    handleFirestoreError(err, OperationType.UPDATE, `publicProfiles/${uid}`);
+  }
+}
+
 export async function updateProfileInfo(
   uid: string,
   updates: Partial<Pick<PublicProfile, 'displayName' | 'photoURL' | 'country' | 'isPublic' | 'strongestAiDefeated'>>,
@@ -209,9 +283,21 @@ export async function updateProfileInfo(
   const pubRef = doc(db, 'publicProfiles', uid);
   try {
     const allowed: Record<string, unknown> = { updatedAt: serverTimestamp() };
-    if (updates.displayName !== undefined) allowed.displayName = updates.displayName.trim().slice(0, 60);
-    if (updates.photoURL !== undefined) allowed.photoURL = updates.photoURL.trim().slice(0, 500);
-    if (updates.country !== undefined) allowed.country = updates.country.trim().slice(0, 8);
+    if (updates.displayName !== undefined) {
+      const cleanName = updates.displayName.trim().slice(0, 60);
+      if (!cleanName) throw new Error('Tên hiển thị không được để trống.');
+      allowed.displayName = cleanName;
+    }
+    if (updates.photoURL !== undefined) {
+      const cleanPhoto = updates.photoURL.trim();
+      if (!isSafePhotoUrl(cleanPhoto)) {
+        throw new Error('URL ảnh đại diện không hợp lệ. Chỉ hỗ trợ đường dẫn http://, https:// hoặc ảnh mẫu có sẵn.');
+      }
+      allowed.photoURL = cleanPhoto;
+    }
+    if (updates.country !== undefined) {
+      allowed.country = normalizeCountryCode(updates.country);
+    }
     if (updates.isPublic !== undefined) allowed.isPublic = Boolean(updates.isPublic);
     if (updates.strongestAiDefeated !== undefined) {
       allowed.strongestAiDefeated = Math.max(0, Math.min(16, updates.strongestAiDefeated));
@@ -227,6 +313,9 @@ export async function updateProfileInfo(
       await updateDoc(doc(db, 'users', uid), privUpdates);
     }
   } catch (err) {
+    if (err instanceof Error && (err.message.includes('không được để trống') || err.message.includes('URL ảnh đại diện'))) {
+      throw err;
+    }
     handleFirestoreError(err, OperationType.UPDATE, `publicProfiles/${uid}`);
   }
 }

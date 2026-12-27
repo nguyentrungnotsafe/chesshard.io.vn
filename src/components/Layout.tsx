@@ -15,6 +15,7 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { getCountryFlag, getCountryLabel, resolveAvatarUrl } from '../utils/country';
 import { t } from '../utils/i18n';
 import { ChessHardLogo } from './ChessHardLogo';
 import { MobileLiquidTabBar } from './MobileLiquidTabBar';
@@ -119,7 +120,7 @@ export const Layout: React.FC = () => {
               <div className="w-8 h-8 rounded-full bg-[#131926] border border-white/10 flex items-center justify-center text-xs font-medium text-[#F2F0EC] overflow-hidden shrink-0">
                 {profile?.photoURL ? (
                   <img
-                    src={profile.photoURL}
+                    src={resolveAvatarUrl(profile.photoURL)}
                     alt={profile.displayName}
                     referrerPolicy="no-referrer"
                     className="w-full h-full object-cover"
@@ -129,8 +130,11 @@ export const Layout: React.FC = () => {
                 )}
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-[13px] font-medium text-[#F2F0EC] truncate">
-                  {profile?.displayName ?? 'Kỳ thủ'}
+                <p className="text-[13px] font-medium text-[#F2F0EC] truncate flex items-center gap-1">
+                  <span className="truncate">{profile?.displayName ?? 'Kỳ thủ'}</span>
+                  <span className="shrink-0 text-[12px]" title={getCountryLabel(profile?.country)}>
+                    {getCountryFlag(profile?.country)}
+                  </span>
                 </p>
                 <p className="text-[11px] text-[#848D9C] tabular-nums">
                   {profile?.rating ?? 1200} ELO
@@ -180,7 +184,7 @@ export const Layout: React.FC = () => {
               >
                 {profile?.photoURL ? (
                   <img
-                    src={profile.photoURL}
+                    src={resolveAvatarUrl(profile.photoURL)}
                     alt={profile.displayName}
                     referrerPolicy="no-referrer"
                     className="w-full h-full object-cover"

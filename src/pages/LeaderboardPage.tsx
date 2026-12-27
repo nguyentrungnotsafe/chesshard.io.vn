@@ -5,6 +5,7 @@ import { fetchLeaderboard } from '../services/database';
 import type { LeaderboardEntry } from '../types/chess';
 import { formatWinRate } from '../utils/elo';
 import { LEADERBOARD_MIN_RANKED_GAMES } from '../utils/constants';
+import { getCountryFlag, getCountryLabel, getRegionLabel } from '../utils/country';
 
 type Category = 'overall' | 'bullet' | 'blitz' | 'rapid';
 
@@ -83,6 +84,9 @@ export const LeaderboardPage: React.FC = () => {
               Vị thế của bạn ({TABS.find((t) => t.id === category)?.label})
             </p>
             <p className="text-[15px] font-medium text-[#F2F0EC] truncate mt-0.5">
+              <span title={`${getCountryLabel(profile?.country)} (${getRegionLabel(profile?.country)})`}>
+                {getCountryFlag(profile?.country)}
+              </span>{' '}
               {profile?.displayName ?? 'Kỳ thủ'} ·{' '}
               <span className="text-[#8E97A6] font-normal">
                 {userRankIdx >= 0 ? `Hạng #${userRankIdx + 1}` : 'Chưa vào Top 10'}
@@ -141,6 +145,12 @@ export const LeaderboardPage: React.FC = () => {
                   {entry ? (
                     <>
                       <p className="font-display text-2xl font-semibold text-[#F2F0EC] truncate max-w-full mt-1">
+                        <span
+                          className="mr-1.5"
+                          title={`${getCountryLabel(entry.country)} (${getRegionLabel(entry.country)})`}
+                        >
+                          {getCountryFlag(entry.country)}
+                        </span>
                         {entry.displayName}
                       </p>
                       <p className="text-xl font-mono-num font-medium text-[#6BB0FF]">
@@ -183,7 +193,15 @@ export const LeaderboardPage: React.FC = () => {
                     </td>
                     <td className="py-4 px-4">
                       {entry ? (
-                        <span className="font-medium text-[#F2F0EC]">{entry.displayName}</span>
+                        <span className="font-medium text-[#F2F0EC]">
+                          <span
+                            className="mr-1.5"
+                            title={`${getCountryLabel(entry.country)} (${getRegionLabel(entry.country)})`}
+                          >
+                            {getCountryFlag(entry.country)}
+                          </span>
+                          {entry.displayName}
+                        </span>
                       ) : (
                         <span className="text-[#5C6574]">Vị trí đang trống</span>
                       )}
