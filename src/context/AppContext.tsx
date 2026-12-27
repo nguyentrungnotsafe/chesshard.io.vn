@@ -34,6 +34,7 @@ import {
   normalizeUsername,
   saveGameToFirestore,
   saveUserSettings,
+  syncEmailVerifiedFlag,
   updateProfileInfo,
 } from '../services/database';
 import { getLocalGames, getLocalSettings, saveLocalGame, setLocalSettings } from '../services/localStore';
@@ -58,9 +59,12 @@ interface AppContextValue {
   resetPassword: (email: string) => Promise<void>;
   logout: () => Promise<void>;
   hasPasswordProvider: boolean;
+  isEmailVerified: boolean;
   updateUserProfile: (updates: Partial<Pick<PublicProfile, 'username' | 'displayName' | 'photoURL' | 'country' | 'isPublic' | 'strongestAiDefeated'>>) => Promise<void>;
   setAccountPassword: (newPassword: string) => Promise<void>;
   changeAccountPassword: (currentPassword: string, newPassword: string) => Promise<void>;
+  sendVerificationEmail: () => Promise<void>;
+  refreshEmailVerification: () => Promise<boolean>;
   deleteCurrentAccount: () => Promise<void>;
 }
 
@@ -294,6 +298,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [firebaseUser, authProviderTick],
   );
+  const isEmailVerified = React.useMemo(
+    () => Boolean(firebaseUser?.emailVerified),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [firebaseUser, authProviderTick],
+  );
 
   const updateUserProfile = useCallback(
     async (updates: Partial<Pick<PublicProfile, 'username' | 'displayName' | 'photoURL' | 'country' | 'isPublic' | 'strongestAiDefeated'>>) => {
@@ -395,6 +404,41 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [firebaseUser, showToast],
   );
 
+  const sendVerificationEmail = useCallback(async () => {
+    if (!firebaseUser) throw new Error('Bạn chưa đăng nhập.');
+    if (!firebaseUser.email) throw new Error('Tài khoản này chưa có địa chỉ email để xác thực.');
+    if (firebaseUser.emailVerified) {
+      showToast('Email của bạn đã được xác thực.', 'info');
+      return;
+    }
+    try {
+      await sendEmailVerification(firebaseUser);
+      showToast('Đã gửi liên kết xác thực tới hộp thư của bạn.', 'success');
+    } catch (err) {
+      throw new Error(mapFirebaseErrorVi(err));
+    }
+  }, [firebaseUser, showToast]);
+
+  const refreshEmailVerification = useCallback(async (): Promise<boolean> => {
+    if (!firebaseUser) return false;
+    try {
+      await firebaseUser.reload();
+      const refreshed = auth.currentUser;
+      setFirebaseUser(refreshed);
+      setAuthProviderTick((n) => n + 1);
+      const verified = Boolean(refreshed?.emailVerified);
+      await syncEmailVerifiedFlag(firebaseUser.uid, verified);
+      if (verified) {
+        showToast('Xác thực email thành công!', 'success');
+      } else {
+        showToast('Email vẫn chưa được xác thực. Hãy mở liên kết trong hộp thư rồi thử lại.', 'info');
+      }
+      return verified;
+    } catch (err) {
+      throw new Error(mapFirebaseErrorVi(err));
+    }
+  }, [firebaseUser, showToast]);
+
   const deleteCurrentAccount = useCallback(async () => {
     if (!firebaseUser) return;
     const norm = profile ? normalizeUsername(profile.username) : undefined;
@@ -426,9 +470,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         resetPassword,
         logout,
         hasPasswordProvider,
+        isEmailVerified,
         updateUserProfile,
         setAccountPassword,
         changeAccountPassword,
+        sendVerificationEmail,
+        refreshEmailVerification,
         deleteCurrentAccount,
       }}
     >

@@ -35,8 +35,12 @@ service cloud.firestore {
       return !(key in data) || (data[key] is number && data[key] >= minVal && data[key] <= maxVal);
     }
     function isSafePhotoUrl(url) {
-      return url is string && url.size() <= 500
-        && (url == '' || url.matches('^https?://.+') || url.matches('^/avatars/[a-z0-9\\-]+\\.svg$'));
+      return url is string && (
+        url == ''
+        || (url.size() <= 500 && url.matches('^https?://.+'))
+        || (url.size() <= 100 && url.matches('^/avatars/[a-z0-9\\-]+\\.svg$'))
+        || (url.size() <= 50000 && (url.matches('^data:image/webp;base64,.+') || url.matches('^data:image/jpeg;base64,.+')))
+      );
     }
     function isValidPrivateUser(data, userId) {
       return data.keys().hasAll(['uid', 'username', 'normalizedUsername', 'displayName', 'isPublic', 'createdAt', 'updatedAt'])

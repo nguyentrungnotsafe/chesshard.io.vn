@@ -90,18 +90,129 @@ export function formatCountryBadge(raw?: string | null): string {
 }
 
 const SAFE_LOCAL_AVATAR_RE = /^\/avatars\/[a-z0-9-]+\.svg$/;
+const SAFE_DATA_IMAGE_RE = /^data:image\/(webp|jpeg);base64,[A-Za-z0-9+/=]+$/;
+const ALLOWED_UPLOAD_MIME = new Set(['image/png', 'image/jpeg', 'image/webp']);
+
+export const MAX_AVATAR_DATA_URL_LENGTH = 50000;
+export const MAX_AVATAR_RAW_BYTES = 10 * 1024 * 1024; // 10 MB before compression
+export const AVATAR_OUTPUT_SIZE = 256;
+
+export function isAvatarDataUrl(raw?: string | null): boolean {
+  const trimmed = (raw ?? '').trim();
+  if (!trimmed || trimmed.length > MAX_AVATAR_DATA_URL_LENGTH) return false;
+  return SAFE_DATA_IMAGE_RE.test(trimmed);
+}
 
 export function isSafePhotoUrl(raw?: string | null): boolean {
   const trimmed = (raw ?? '').trim();
   if (!trimmed) return true;
+  if (trimmed.length <= 100 && SAFE_LOCAL_AVATAR_RE.test(trimmed)) return true;
+  if (isAvatarDataUrl(trimmed)) return true;
   if (trimmed.length > 500) return false;
-  if (SAFE_LOCAL_AVATAR_RE.test(trimmed)) return true;
   try {
     const parsed = new URL(trimmed);
     return parsed.protocol === 'https:' || parsed.protocol === 'http:';
   } catch {
     return false;
   }
+}
+
+export function estimateDataUrlBytes(dataUrl: string): number {
+  const commaIdx = dataUrl.indexOf(',');
+  if (commaIdx < 0) return 0;
+  const b64 = dataUrl.slice(commaIdx + 1);
+  const padding = b64.endsWith('==') ? 2 : b64.endsWith('=') ? 1 : 0;
+  return Math.max(0, Math.floor((b64.length * 3) / 4) - padding);
+}
+
+export function formatByteSizeKb(bytes: number): string {
+  if (bytes <= 0) return '0 KB';
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+function loadFileAsImage(file: File): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve(img);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error('Không thể đọc tệp ảnh này. Vui lòng chọn ảnh PNG, JPG hoặc WebP hợp lệ.'));
+    };
+    img.src = objectUrl;
+  });
+}
+
+/**
+ * Center-crops any PNG/JPEG/WebP file into a 256x256 square bitmap on a canvas
+ * (stripping EXIF metadata and preventing SVG script uploads) and compresses it
+ * under MAX_AVATAR_DATA_URL_LENGTH for direct account sync.
+ */
+export async function compressAvatarFile(file: File): Promise<{
+  dataUrl: string;
+  byteSize: number;
+  format: 'webp' | 'jpeg';
+}> {
+  if (!ALLOWED_UPLOAD_MIME.has(file.type)) {
+    throw new Error('Chỉ hỗ trợ ảnh định dạng JPG, PNG hoặc WebP.');
+  }
+  if (file.size <= 0) {
+    throw new Error('Tệp ảnh không hợp lệ.');
+  }
+  if (file.size > MAX_AVATAR_RAW_BYTES) {
+    throw new Error('Ảnh quá lớn (tối đa 10 MB trước khi nén). Vui lòng chọn ảnh nhẹ hơn.');
+  }
+
+  const img = await loadFileAsImage(file);
+  const srcW = img.naturalWidth || img.width;
+  const srcH = img.naturalHeight || img.height;
+  if (srcW <= 0 || srcH <= 0) {
+    throw new Error('Kích thước ảnh không hợp lệ.');
+  }
+
+  const side = Math.min(srcW, srcH);
+  const sx = Math.floor((srcW - side) / 2);
+  const sy = Math.floor((srcH - side) / 2);
+
+  const canvas = document.createElement('canvas');
+  canvas.width = AVATAR_OUTPUT_SIZE;
+  canvas.height = AVATAR_OUTPUT_SIZE;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('Trình duyệt không hỗ trợ xử lý ảnh.');
+  }
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  // Paint subtle dark backdrop so transparent PNGs look crisp on dark UI
+  ctx.fillStyle = '#0A0E16';
+  ctx.fillRect(0, 0, AVATAR_OUTPUT_SIZE, AVATAR_OUTPUT_SIZE);
+  ctx.drawImage(img, sx, sy, side, side, 0, 0, AVATAR_OUTPUT_SIZE, AVATAR_OUTPUT_SIZE);
+
+  const attempts: Array<{ mime: 'image/webp' | 'image/jpeg'; format: 'webp' | 'jpeg'; quality: number }> = [
+    { mime: 'image/webp', format: 'webp', quality: 0.82 },
+    { mime: 'image/webp', format: 'webp', quality: 0.72 },
+    { mime: 'image/webp', format: 'webp', quality: 0.6 },
+    { mime: 'image/jpeg', format: 'jpeg', quality: 0.78 },
+    { mime: 'image/jpeg', format: 'jpeg', quality: 0.65 },
+    { mime: 'image/jpeg', format: 'jpeg', quality: 0.5 },
+    { mime: 'image/jpeg', format: 'jpeg', quality: 0.38 },
+  ];
+
+  for (const attempt of attempts) {
+    const candidate = canvas.toDataURL(attempt.mime, attempt.quality);
+    if (candidate.startsWith(`data:${attempt.mime};base64,`) && candidate.length <= MAX_AVATAR_DATA_URL_LENGTH) {
+      return {
+        dataUrl: candidate,
+        byteSize: estimateDataUrlBytes(candidate),
+        format: attempt.format,
+      };
+    }
+  }
+
+  throw new Error('Không thể nén ảnh đủ nhỏ để đồng bộ. Vui lòng chọn ảnh đơn giản hơn.');
 }
 
 export function resolveAvatarUrl(raw?: string | null, baseUrl?: string): string {

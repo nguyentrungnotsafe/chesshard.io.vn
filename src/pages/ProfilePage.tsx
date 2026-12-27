@@ -7,9 +7,13 @@ import {
   Eye,
   EyeOff,
   Flame,
+  ImagePlus,
   KeyRound,
+  Loader2,
   Lock,
+  MailCheck,
   MailWarning,
+  RefreshCw,
   Save,
   Shield,
   Star,
@@ -35,11 +39,16 @@ import { useApp } from '../context/AppContext';
 import type { AchievementDef, RatingHistoryPoint } from '../types/chess';
 import { ACHIEVEMENTS } from '../utils/constants';
 import {
+  AVATAR_OUTPUT_SIZE,
   AVATAR_PRESETS,
   COUNTRY_OPTIONS,
+  compressAvatarFile,
+  estimateDataUrlBytes,
+  formatByteSizeKb,
   getCountryFlag,
   getCountryLabel,
   getRegionLabel,
+  isAvatarDataUrl,
   isSafePhotoUrl,
   isVietnamCountry,
   normalizeCountryCode,
@@ -77,14 +86,18 @@ export const ProfilePage: React.FC = () => {
     profile,
     games,
     hasPasswordProvider,
+    isEmailVerified,
     updateUserProfile,
     setAccountPassword,
     changeAccountPassword,
+    sendVerificationEmail,
+    refreshEmailVerification,
     deleteCurrentAccount,
     showToast,
   } = useApp();
   const navigate = useNavigate();
 
+  const fileInputRef = React.useRef<HTMLInputElement | null>(null);
   const [displayName, setDisplayName] = useState(profile?.displayName ?? '');
   const [username, setUsername] = useState(profile?.username ?? '');
   const [usernameStatus, setUsernameStatus] = useState<{
@@ -93,10 +106,18 @@ export const ProfilePage: React.FC = () => {
   }>({ state: 'idle', message: '' });
   const [country, setCountry] = useState(normalizeCountryCode(profile?.country));
   const [photoURL, setPhotoURL] = useState(profile?.photoURL ?? '');
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [avatarUploadInfo, setAvatarUploadInfo] = useState<string | null>(null);
+  const [avatarUploadError, setAvatarUploadError] = useState<string | null>(null);
   const [headerAvatarFailed, setHeaderAvatarFailed] = useState(false);
   const [previewAvatarFailed, setPreviewAvatarFailed] = useState(false);
   const [isPublic, setIsPublic] = useState(profile?.isPublic ?? true);
   const [saving, setSaving] = useState(false);
+
+  const [verifyCooldown, setVerifyCooldown] = useState(0);
+  const [sendingVerify, setSendingVerify] = useState(false);
+  const [checkingVerify, setCheckingVerify] = useState(false);
+  const [verifyFeedback, setVerifyFeedback] = useState<{ type: 'success' | 'info' | 'error'; message: string } | null>(null);
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -116,6 +137,8 @@ export const ProfilePage: React.FC = () => {
       setUsername(profile.username);
       setCountry(normalizeCountryCode(profile.country));
       setPhotoURL(profile.photoURL);
+      setAvatarUploadInfo(null);
+      setAvatarUploadError(null);
       setIsPublic(profile.isPublic);
       setHeaderAvatarFailed(false);
       fetchRatingHistory(profile.uid).then(setRatingHistory).catch(() => {});
@@ -125,6 +148,14 @@ export const ProfilePage: React.FC = () => {
   React.useEffect(() => {
     setPreviewAvatarFailed(false);
   }, [photoURL]);
+
+  React.useEffect(() => {
+    if (verifyCooldown <= 0) return;
+    const timer = window.setInterval(() => {
+      setVerifyCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [verifyCooldown]);
 
   const filteredGames = useMemo(() => {
     if (range === 'all') return games;
@@ -277,6 +308,74 @@ export const ProfilePage: React.FC = () => {
     }
   };
 
+  const handleAvatarFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    // Reset input so selecting the same file again still triggers onChange
+    e.target.value = '';
+    if (!file) return;
+
+    setAvatarUploadError(null);
+    setAvatarUploadInfo(null);
+    setUploadingAvatar(true);
+    try {
+      const result = await compressAvatarFile(file);
+      setPhotoURL(result.dataUrl);
+      setPreviewAvatarFailed(false);
+      setAvatarUploadInfo(
+        `${AVATAR_OUTPUT_SIZE}×${AVATAR_OUTPUT_SIZE} · ~${formatByteSizeKb(result.byteSize)} (${result.format.toUpperCase()})`,
+      );
+    } catch (err) {
+      setAvatarUploadError(err instanceof Error ? err.message : 'Không thể xử lý tệp ảnh.');
+    } finally {
+      setUploadingAvatar(false);
+    }
+  };
+
+  const handleSendVerification = async () => {
+    if (verifyCooldown > 0 || sendingVerify) return;
+    setVerifyFeedback(null);
+    setSendingVerify(true);
+    try {
+      await sendVerificationEmail();
+      setVerifyCooldown(60);
+      setVerifyFeedback({
+        type: 'info',
+        message: 'Đã gửi email xác thực. Hãy kiểm tra hộp thư đến (và thư rác / Spam), sau đó nhấn "Kiểm tra lại".',
+      });
+    } catch (err) {
+      setVerifyFeedback({
+        type: 'error',
+        message: err instanceof Error ? err.message : 'Không thể gửi email xác thực.',
+      });
+    } finally {
+      setSendingVerify(false);
+    }
+  };
+
+  const handleCheckVerification = async () => {
+    if (checkingVerify) return;
+    setVerifyFeedback(null);
+    setCheckingVerify(true);
+    try {
+      const verified = await refreshEmailVerification();
+      setVerifyFeedback(
+        verified
+          ? { type: 'success', message: 'Email của bạn đã được xác thực thành công!' }
+          : {
+              type: 'info',
+              message: 'Email vẫn chưa được xác thực. Hãy mở liên kết trong email rồi nhấn kiểm tra lại.',
+            },
+      );
+    } catch (err) {
+      setVerifyFeedback({
+        type: 'error',
+        message: err instanceof Error ? err.message : 'Không thể kiểm tra trạng thái xác thực.',
+      });
+    } finally {
+      setCheckingVerify(false);
+    }
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!firebaseUser || !profile) return;
@@ -293,7 +392,7 @@ export const ProfilePage: React.FC = () => {
       return;
     }
     if (!isSafePhotoUrl(cleanPhotoURL)) {
-      showToast('URL ảnh đại diện không hợp lệ. Chỉ dùng http://, https:// hoặc ảnh mẫu.', 'error');
+      showToast('Ảnh đại diện không hợp lệ. Vui lòng chọn ảnh từ máy, ảnh mẫu hoặc URL http/https.', 'error');
       return;
     }
 
@@ -307,6 +406,7 @@ export const ProfilePage: React.FC = () => {
         isPublic,
       });
       setUsernameStatus({ state: 'idle', message: '' });
+      setAvatarUploadError(null);
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Không thể lưu hồ sơ.', 'error');
     } finally {
@@ -459,10 +559,37 @@ export const ProfilePage: React.FC = () => {
         </div>
       </div>
 
-      {!firebaseUser.emailVerified && firebaseUser.providerData.some((p) => p.providerId === 'password') && (
-        <div className="rounded-[6px] bg-[#1E1910] border border-[#CBB47E]/35 px-4 py-3 flex items-center gap-3 text-[13px] text-[#E4D1A1]">
-          <MailWarning className="w-4 h-4 shrink-0" />
-          <span>Email của bạn chưa được xác thực. Vui lòng kiểm tra hộp thư đến để xác thực tài khoản.</span>
+      {!isEmailVerified && Boolean(firebaseUser.email) && (
+        <div className="rounded-[6px] bg-[#1E1910] border border-[#CBB47E]/35 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-[13px] text-[#E4D1A1]">
+          <div className="flex items-start sm:items-center gap-2.5 min-w-0">
+            <MailWarning className="w-4 h-4 shrink-0 mt-0.5 sm:mt-0" />
+            <span>
+              Email <span className="font-semibold text-[#F6E8C3] break-all">{firebaseUser.email}</span> chưa được xác thực. Vui lòng kiểm tra hộp thư đến hoặc thư rác.
+            </span>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleSendVerification}
+              disabled={sendingVerify || verifyCooldown > 0}
+              className="rounded-lg px-3 py-1.5 text-xs font-semibold bg-[#CBB47E]/20 hover:bg-[#CBB47E]/30 border border-[#CBB47E]/40 text-[#F6E8C3] whitespace-nowrap cursor-pointer disabled:opacity-50"
+            >
+              {sendingVerify
+                ? 'Đang gửi...'
+                : verifyCooldown > 0
+                ? `Gửi lại (${verifyCooldown}s)`
+                : 'Gửi email'}
+            </button>
+            <button
+              type="button"
+              onClick={handleCheckVerification}
+              disabled={checkingVerify}
+              className="rounded-lg px-3 py-1.5 text-xs font-semibold bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.12] text-[#F2F0EC] whitespace-nowrap cursor-pointer disabled:opacity-50 inline-flex items-center gap-1.5"
+            >
+              <RefreshCw className={`w-3 h-3 ${checkingVerify ? 'animate-spin' : ''}`} />
+              Kiểm tra lại
+            </button>
+          </div>
         </div>
       )}
 
@@ -624,9 +751,16 @@ export const ProfilePage: React.FC = () => {
             </span>
           </div>
 
-          {/* Avatar preview + quick presets + custom URL */}
-          <div className="space-y-3 rounded-xl bg-[#0B1120] border border-[#1E293B] p-4">
-            <div className="flex items-center gap-4">
+          {/* Avatar preview + device photo upload + quick presets + custom URL */}
+          <div className="space-y-3.5 rounded-xl bg-[#0B1120] border border-[#1E293B] p-4">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              onChange={handleAvatarFileChange}
+              className="hidden"
+            />
+            <div className="flex flex-col sm:flex-row sm:items-center gap-4">
               {photoURL.trim() && isSafePhotoUrl(photoURL) && !previewAvatarFailed ? (
                 <img
                   src={resolveAvatarUrl(photoURL)}
@@ -640,18 +774,59 @@ export const ProfilePage: React.FC = () => {
                   {(displayName || username || 'C').charAt(0).toUpperCase()}
                 </div>
               )}
-              <div className="min-w-0 flex-1 space-y-1">
-                <p className="text-sm font-semibold text-[#F8FAFC]">Ảnh đại diện</p>
-                <p className="text-xs text-[#848E9E]">Chọn nhanh mẫu cờ vua bên dưới hoặc dán đường dẫn ảnh.</p>
-                {photoURL.trim() && (
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <p className="text-sm font-semibold text-[#F8FAFC]">Ảnh đại diện</p>
+                  {photoURL.trim() !== (profile.photoURL ?? '').trim() && (
+                    <span className="text-[11px] font-medium text-[#E4D1A1]">
+                      · Chưa lưu — nhấn "Lưu thay đổi"
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-[#848E9E]">
+                  Chọn ảnh từ máy (JPG, PNG, WebP — tự căn giữa vuông {AVATAR_OUTPUT_SIZE}×{AVATAR_OUTPUT_SIZE}), chọn mẫu cờ vua hoặc dán URL.
+                </p>
+                <div className="flex flex-wrap items-center gap-2.5 pt-0.5">
                   <button
                     type="button"
-                    onClick={() => setPhotoURL('')}
-                    className="inline-flex items-center gap-1 text-xs text-[#F87171] hover:text-[#FCA5A5] pt-0.5 cursor-pointer"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={uploadingAvatar}
+                    className="inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold bg-[#1D72F3]/20 hover:bg-[#1D72F3]/30 border border-[#4092FF]/45 text-[#CFE4FF] min-h-[38px] cursor-pointer disabled:opacity-50"
                   >
-                    <X className="w-3.5 h-3.5" />
-                    Gỡ ảnh đại diện
+                    {uploadingAvatar ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <ImagePlus className="w-3.5 h-3.5" />
+                    )}
+                    {uploadingAvatar ? 'Đang nén ảnh...' : 'Chọn ảnh từ máy'}
                   </button>
+                  {photoURL.trim() && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPhotoURL('');
+                        setAvatarUploadInfo(null);
+                        setAvatarUploadError(null);
+                      }}
+                      className="inline-flex items-center gap-1 text-xs text-[#F87171] hover:text-[#FCA5A5] min-h-[38px] px-1.5 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                      Gỡ ảnh
+                    </button>
+                  )}
+                </div>
+                {avatarUploadInfo && (
+                  <p className="text-[11.5px] text-[#34D399]">
+                    Đã tối ưu ảnh: {avatarUploadInfo}
+                  </p>
+                )}
+                {!avatarUploadInfo && isAvatarDataUrl(photoURL) && (
+                  <p className="text-[11.5px] text-[#94A3B8]">
+                    Đang dùng ảnh tải từ máy (~{formatByteSizeKb(estimateDataUrlBytes(photoURL))}, đồng bộ trên tài khoản).
+                  </p>
+                )}
+                {avatarUploadError && (
+                  <p className="text-[11.5px] text-[#F87171]">{avatarUploadError}</p>
                 )}
               </div>
             </div>
@@ -663,7 +838,11 @@ export const ProfilePage: React.FC = () => {
                   <button
                     key={preset.id}
                     type="button"
-                    onClick={() => setPhotoURL(preset.path)}
+                    onClick={() => {
+                      setPhotoURL(preset.path);
+                      setAvatarUploadInfo(null);
+                      setAvatarUploadError(null);
+                    }}
                     title={preset.label}
                     className={`group rounded-xl p-1.5 border transition-colors flex flex-col items-center gap-1 cursor-pointer ${
                       selected
@@ -692,9 +871,17 @@ export const ProfilePage: React.FC = () => {
                 id="prof-avatar"
                 type="text"
                 inputMode="url"
-                value={photoURL}
-                onChange={(e) => setPhotoURL(e.target.value)}
-                placeholder="https://example.com/avatar.jpg"
+                value={isAvatarDataUrl(photoURL) ? '' : photoURL}
+                onChange={(e) => {
+                  setPhotoURL(e.target.value);
+                  setAvatarUploadInfo(null);
+                  setAvatarUploadError(null);
+                }}
+                placeholder={
+                  isAvatarDataUrl(photoURL)
+                    ? 'Đang dùng ảnh tải từ máy (nhập URL mới nếu muốn thay thế)'
+                    : 'https://example.com/avatar.jpg'
+                }
                 className="w-full rounded-xl bg-[#070B14] border border-[#1E293B] focus:border-[#168BFF] focus:outline-none px-4 py-2.5 text-sm text-[#F8FAFC] min-h-[44px]"
               />
             </div>
@@ -805,6 +992,86 @@ export const ProfilePage: React.FC = () => {
         </form>
 
         <div className="space-y-4">
+          {/* Email Verification Card */}
+          <div className="ch-card p-5 space-y-3.5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="space-y-1 min-w-0">
+                <h2 className="text-lg font-bold text-[#F8FAFC] flex items-center gap-2">
+                  {isEmailVerified ? (
+                    <MailCheck className="w-4 h-4 text-[#34D399] shrink-0" />
+                  ) : (
+                    <MailWarning className="w-4 h-4 text-[#E4D1A1] shrink-0" />
+                  )}
+                  Xác thực email
+                </h2>
+                <p className="text-xs text-[#94A3B8] break-all">
+                  {firebaseUser.email ?? 'Tài khoản chưa liên kết địa chỉ email.'}
+                </p>
+              </div>
+              <span
+                className={`text-[11px] font-semibold whitespace-nowrap shrink-0 pt-1 ${
+                  isEmailVerified ? 'text-[#34D399]' : 'text-[#E4D1A1]'
+                }`}
+              >
+                {isEmailVerified ? 'Đã xác thực' : 'Chưa xác thực'}
+              </span>
+            </div>
+
+            {isEmailVerified ? (
+              <p className="text-xs text-[#848E9E] leading-relaxed">
+                Email của bạn đã được xác nhận và đồng bộ với tài khoản ChessHard.
+              </p>
+            ) : firebaseUser.email ? (
+              <>
+                <p className="text-xs text-[#848E9E] leading-relaxed">
+                  Gửi liên kết xác thực về hộp thư của bạn (kiểm tra cả mục Thư rác / Spam), mở liên kết rồi nhấn "Kiểm tra lại".
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={handleSendVerification}
+                    disabled={sendingVerify || verifyCooldown > 0}
+                    className="flex-1 ch-btn-primary rounded-xl px-4 py-2.5 text-xs font-semibold flex items-center justify-center gap-1.5 min-h-[42px] whitespace-nowrap disabled:opacity-50 cursor-pointer"
+                  >
+                    {sendingVerify ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <MailCheck className="w-3.5 h-3.5" />
+                    )}
+                    {sendingVerify
+                      ? 'Đang gửi...'
+                      : verifyCooldown > 0
+                      ? `Gửi lại (${verifyCooldown}s)`
+                      : 'Gửi email xác thực'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleCheckVerification}
+                    disabled={checkingVerify}
+                    className="ch-btn-ghost rounded-xl px-4 py-2.5 text-xs font-semibold flex items-center justify-center gap-1.5 min-h-[42px] whitespace-nowrap disabled:opacity-50 cursor-pointer"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${checkingVerify ? 'animate-spin' : ''}`} />
+                    {checkingVerify ? 'Đang kiểm...' : 'Kiểm tra lại'}
+                  </button>
+                </div>
+              </>
+            ) : null}
+
+            {verifyFeedback && (
+              <p
+                className={`text-xs rounded-lg px-3 py-2 border ${
+                  verifyFeedback.type === 'success'
+                    ? 'bg-[#34D399]/10 border-[#34D399]/30 text-[#CCF7E6]'
+                    : verifyFeedback.type === 'error'
+                    ? 'bg-red-500/10 border-red-500/30 text-red-300'
+                    : 'bg-[#1D72F3]/10 border-[#4092FF]/30 text-[#CFE4FF]'
+                }`}
+              >
+                {verifyFeedback.message}
+              </p>
+            )}
+          </div>
+
           {/* Set / Change Password Card */}
           <form onSubmit={handlePasswordSubmit} className="ch-card p-5 space-y-4">
             <div className="flex items-start justify-between gap-3">

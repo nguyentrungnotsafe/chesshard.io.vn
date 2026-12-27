@@ -119,7 +119,8 @@ export async function ensureUserProfiles(params: {
   }
 
   const displayName = (params.displayName || candidate).slice(0, 60);
-  const photoURL = (params.photoURL || '').slice(0, 500);
+  const rawPhoto = (params.photoURL || '').trim();
+  const photoURL = isSafePhotoUrl(rawPhoto) ? rawPhoto : '';
 
   try {
     await runTransaction(db, async (tx) => {
@@ -317,6 +318,17 @@ export async function updateProfileInfo(
       throw err;
     }
     handleFirestoreError(err, OperationType.UPDATE, `publicProfiles/${uid}`);
+  }
+}
+
+export async function syncEmailVerifiedFlag(uid: string, emailVerified: boolean): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'users', uid), {
+      emailVerified: Boolean(emailVerified),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    console.warn('Email verification flag sync warning:', err instanceof Error ? err.message : String(err));
   }
 }
 
