@@ -30,6 +30,7 @@ import {
   TRUNG_LESSONS,
   loadCompletedLessons,
   saveCompletedLessons,
+  type LessonStageId,
   type TrungLesson,
 } from '../data/trungLessons';
 import { StockfishWorkerEngine, type SearchResult } from '../engine/stockfishEngine';
@@ -135,6 +136,7 @@ export const CoachTrungPage: React.FC = () => {
   const [lessonCompletedCurrent, setLessonCompletedCurrent] = useState(false);
   const [lessonFeedback, setLessonFeedback] = useState<string>(TRUNG_LESSONS[0].introText);
   const [lessonFeedbackTone, setLessonFeedbackTone] = useState<'neutral' | 'success' | 'retry'>('neutral');
+  const [lessonStageFilter, setLessonStageFilter] = useState<'all' | LessonStageId>('all');
 
   // --- Analyze Mode State ---
   const [analyzeNodes, setAnalyzeNodes] = useState<AnalysisNode[]>([
@@ -1534,13 +1536,48 @@ export const CoachTrungPage: React.FC = () => {
                 </div>
               </div>
 
+              {/* Stage filter chips */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {[
+                  { id: 'all' as const, label: `Tất cả (${TRUNG_LESSONS.length})` },
+                  { id: 'beginner' as const, label: 'Nhập môn' },
+                  { id: 'opening' as const, label: 'Khai cuộc' },
+                  { id: 'tactics' as const, label: 'Chiến thuật' },
+                  { id: 'endgame' as const, label: 'Tàn cuộc' },
+                ].map((chip) => {
+                  const active = lessonStageFilter === chip.id;
+                  return (
+                    <button
+                      key={chip.id}
+                      type="button"
+                      onClick={() => setLessonStageFilter(chip.id)}
+                      className={`rounded-[6px] px-2.5 py-1 text-[11.5px] font-medium border transition-colors cursor-pointer whitespace-nowrap ${
+                        active
+                          ? 'bg-[#1D72F3]/18 border-[#4092FF]/60 text-[#DCEBFF]'
+                          : 'bg-white/[0.02] border-white/[0.08] text-[#8E97A6] hover:text-[#E6E4DF] hover:border-white/[0.18]'
+                      }`}
+                    >
+                      {chip.label}
+                    </button>
+                  );
+                })}
+              </div>
+
               {/* 4-Stage Curriculum List */}
               <div className="max-h-[340px] overflow-y-auto ch-scroll space-y-5 pr-1">
-                {LESSON_STAGES.map((stage) => {
+                {LESSON_STAGES.filter(
+                  (stage) => lessonStageFilter === 'all' || stage.id === lessonStageFilter,
+                ).map((stage) => {
                   const items = TRUNG_LESSONS.filter((l) => l.stage === stage.id);
+                  const stageDoneCount = items.filter((l) => completedLessons.includes(l.id)).length;
                   return (
                     <div key={stage.id} className="space-y-1.5">
-                      <p className="text-[11.5px] font-medium text-[#929AA8]">{stage.title}</p>
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-[11.5px] font-medium text-[#929AA8]">{stage.title}</p>
+                        <span className="text-[10.5px] font-mono-num text-[#6E7786] tabular-nums">
+                          {stageDoneCount}/{items.length}
+                        </span>
+                      </div>
                       <div className="divide-y divide-white/[0.05] border-y border-white/[0.06]">
                         {items.map((lesson) => {
                           const isDone = completedLessons.includes(lesson.id);
@@ -1556,7 +1593,7 @@ export const CoachTrungPage: React.FC = () => {
                             >
                               <div className="flex items-center gap-2.5 min-w-0">
                                 <span
-                                  className={`w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-mono-num shrink-0 border ${
+                                  className={`w-6 h-6 rounded-full flex items-center justify-center text-[10.5px] font-mono-num shrink-0 border ${
                                     isDone
                                       ? 'border-[#CBB47E]/60 text-[#CBB47E]'
                                       : isActive

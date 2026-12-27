@@ -1,4 +1,12 @@
 import type { PieceColor, PieceType } from '../types/chess';
+import {
+  BEGINNER_EXTRA_LESSONS,
+  OPENING_EXTRA_LESSONS,
+} from './trungLessonsBeginnerOpening';
+import {
+  ENDGAME_EXTRA_LESSONS,
+  TACTICS_EXTRA_LESSONS,
+} from './trungLessonsTacticsEndgame';
 
 export type LessonStageId = 'beginner' | 'opening' | 'tactics' | 'endgame';
 
@@ -56,8 +64,8 @@ export const LESSON_STAGES: Array<{ id: LessonStageId; title: string; subtitle: 
   },
 ];
 
-export const TRUNG_LESSONS: TrungLesson[] = [
-  // Stage 1: Beginner
+const CORE_LESSONS: TrungLesson[] = [
+  // Stage 1: Beginner (1..3)
   {
     id: 'control-center',
     stage: 'beginner',
@@ -137,12 +145,12 @@ export const TRUNG_LESSONS: TrungLesson[] = [
     ],
   },
 
-  // Stage 2: Opening
+  // Stage 2: Opening (26..28)
   {
     id: 'italian-game',
     stage: 'opening',
     stageTitle: 'Giai đoạn 2 · Khai cuộc',
-    order: 4,
+    order: 26,
     title: 'Khai cuộc Ý (Italian Game)',
     durationLabel: '3 phút',
     goal: 'Đưa Tượng lên c4 ngắm trực tiếp vào điểm yếu f7 của Đen.',
@@ -167,7 +175,7 @@ export const TRUNG_LESSONS: TrungLesson[] = [
     id: 'defend-scholars-mate',
     stage: 'opening',
     stageTitle: 'Giai đoạn 2 · Khai cuộc',
-    order: 5,
+    order: 27,
     title: 'Phá bẫy chiếu hết sớm',
     durationLabel: '3 phút',
     goal: 'Bình tĩnh chặn đường tấn công của Hậu Trắng vào ô f7.',
@@ -195,7 +203,7 @@ export const TRUNG_LESSONS: TrungLesson[] = [
     id: 'anti-sicilian-open',
     stage: 'opening',
     stageTitle: 'Giai đoạn 2 · Khai cuộc',
-    order: 6,
+    order: 28,
     title: 'Mở trung tâm chống Sicilian',
     durationLabel: '3 phút',
     goal: 'Tranh chấp không gian ngay lập tức bằng đòn đột phá d4.',
@@ -217,12 +225,12 @@ export const TRUNG_LESSONS: TrungLesson[] = [
     ],
   },
 
-  // Stage 3: Tactics
+  // Stage 3: Tactics (51..53)
   {
     id: 'knight-fork',
     stage: 'tactics',
     stageTitle: 'Giai đoạn 3 · Chiến thuật trung cuộc',
-    order: 7,
+    order: 51,
     title: 'Đòn chĩa đôi bằng Mã',
     durationLabel: '3 phút',
     goal: 'Dùng Mã chiếu Vua đồng thời tấn công Xe đối phương.',
@@ -250,7 +258,7 @@ export const TRUNG_LESSONS: TrungLesson[] = [
     id: 'bishop-pin',
     stage: 'tactics',
     stageTitle: 'Giai đoạn 3 · Chiến thuật trung cuộc',
-    order: 8,
+    order: 52,
     title: 'Đòn ghim bằng Tượng',
     durationLabel: '3 phút',
     goal: 'Ghim Mã Đen vào thẳng Vua trên đường chéo lớn b5–e8 để khóa chặt quân phòng ngự.',
@@ -278,7 +286,7 @@ export const TRUNG_LESSONS: TrungLesson[] = [
     id: 'rook-skewer',
     stage: 'tactics',
     stageTitle: 'Giai đoạn 3 · Chiến thuật trung cuộc',
-    order: 9,
+    order: 53,
     title: 'Đòn xiên bằng Xe',
     durationLabel: '3 phút',
     goal: 'Chiếu Vua Đen từ cột hoặc hàng ngang để giành Hậu đứng phía sau.',
@@ -303,12 +311,12 @@ export const TRUNG_LESSONS: TrungLesson[] = [
     ],
   },
 
-  // Stage 4: Endgame
+  // Stage 4: Endgame (76..78; 79..100 come from ENDGAME_EXTRA_LESSONS)
   {
     id: 'king-opposition',
     stage: 'endgame',
     stageTitle: 'Giai đoạn 4 · Tàn cuộc thực chiến',
-    order: 10,
+    order: 76,
     title: 'Đẩy tốt thông có Vua yểm trợ',
     durationLabel: '3 phút',
     goal: 'Tiến Vua lên chiếm ô then chốt mở đường phong cấp.',
@@ -335,7 +343,7 @@ export const TRUNG_LESSONS: TrungLesson[] = [
     id: 'back-rank-mate',
     stage: 'endgame',
     stageTitle: 'Giai đoạn 4 · Tàn cuộc thực chiến',
-    order: 11,
+    order: 77,
     title: 'Chiếu hết hàng cuối',
     durationLabel: '2 phút',
     goal: 'Tận dụng bức tường tốt tự nhốt Vua của Đen để chiếu hết ngay.',
@@ -357,30 +365,42 @@ export const TRUNG_LESSONS: TrungLesson[] = [
     ],
   },
   {
-    id: 'promotion-race',
+    id: 'end-two-rooks-mate',
     stage: 'endgame',
     stageTitle: 'Giai đoạn 4 · Tàn cuộc thực chiến',
-    order: 12,
-    title: 'Phong cấp Tốt thông',
+    order: 78,
+    title: 'Chiếu hết thang bằng hai Xe',
     durationLabel: '2 phút',
-    goal: 'Đưa Tốt vượt qua vạch đích và phong Hậu để giành thắng lợi.',
+    goal: 'Phối hợp hai Xe cắt đứt đường rút của Vua Đen và chiếu hết gọn gàng.',
     orientation: 'w',
-    initialFen: '7k/P7/8/8/8/8/7K/8 w - - 0 1',
+    initialFen: '4k3/R7/8/8/8/8/8/1R4K1 w - - 0 1',
     introText:
-      'Con tốt ở cột a của bạn chỉ còn đúng một bước nữa là chạm tới hàng tám. Hãy phong Hậu ngay để chuyển hóa công sức cả ván đấu thành chiến thắng thuyết phục.',
-    introArrows: [{ from: 'a7', to: 'a8', role: 'plan' }],
+      'Xe ở a7 đã cắt hoàn toàn hàng bảy nên Vua Đen chỉ còn kẹt lại trên hàng tám. Bạn hãy đưa chiếc Xe còn lại lên hàng tám để khép màn chiếu hết kiểu bậc thang nhé.',
+    introArrows: [{ from: 'b1', to: 'b8', role: 'plan' }],
     steps: [
       {
         id: 'step-1',
-        prompt: 'Phong cấp Tốt thành Hậu.',
-        hint: 'Kéo Tốt từ a7 lên ô a8.',
-        expectedMoves: [{ from: 'a7', to: 'a8', promotion: 'q', sanLabel: 'a8=Q' }],
+        prompt: 'Tung nước chiếu hết bậc thang trên hàng 8.',
+        hint: 'Đưa Xe từ b1 thẳng lên b8 để khóa chặt Vua Đen.',
+        expectedMoves: [{ from: 'b1', to: 'b8', sanLabel: 'Rb8#' }],
         successText:
-          'Chúc mừng bạn! Hoàn thành trọn vẹn 12 bài học cùng mình rồi. Giờ bạn có thể sang mục Đấu cùng Trung hoặc Phân tích nước đi để luyện thêm nhé.',
+          'Rất gọn gàng! Hai Xe phối hợp theo bậc thang khiến Vua đối phương không thể thoát xuống hàng bảy hay tránh chiếu trên hàng tám.',
+        arrows: [
+          { from: 'b8', to: 'e8', role: 'best' },
+          { from: 'a7', to: 'e7', role: 'threat' },
+        ],
       },
     ],
   },
 ];
+
+export const TRUNG_LESSONS: TrungLesson[] = [
+  ...CORE_LESSONS,
+  ...BEGINNER_EXTRA_LESSONS,
+  ...OPENING_EXTRA_LESSONS,
+  ...TACTICS_EXTRA_LESSONS,
+  ...ENDGAME_EXTRA_LESSONS,
+].sort((a, b) => a.order - b.order);
 
 export function loadCompletedLessons(uid: string | undefined): string[] {
   try {

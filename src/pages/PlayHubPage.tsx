@@ -18,7 +18,7 @@ export const PlayHubPage: React.FC = () => {
       to: '/coach-trung',
       title: 'Huấn luyện viên Trung',
       meta: 'Giọng nam tiếng Việt · Bài học & Phân tích',
-      desc: 'Đấu cờ cùng Trung, học lộ trình 12 bài từ cơ bản đến tàn cuộc, nghe giải thích bằng giọng nam ấm áp và vẽ mũi tên trực quan.',
+      desc: 'Đấu cờ cùng Trung, học lộ trình 100 bài từ cơ bản đến tàn cuộc, nghe giải thích bằng giọng nam ấm áp và vẽ mũi tên trực quan.',
       cta: 'Vào học cùng Trung',
       accent: 'text-[#6BB0FF]',
     },
