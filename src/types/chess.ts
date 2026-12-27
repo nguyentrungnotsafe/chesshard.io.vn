@@ -238,6 +238,8 @@ export interface OnlineRoom {
   result: GameResult;
   terminationReason: TerminationReason | null;
   drawOfferBy: PieceColor | null;
+  drawDeclinedAt?: number | null;
+  drawDeclinedBy?: PieceColor | null;
   createdAt: number;
   updatedAt: number;
 }

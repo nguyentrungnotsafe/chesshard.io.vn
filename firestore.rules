@@ -134,7 +134,7 @@ service cloud.firestore {
     }
     function isValidRoom(data) {
       return data.keys().hasAll(['code', 'hostId', 'hostName', 'hostRating', 'whiteId', 'ranked', 'category', 'status', 'fen', 'turn', 'result', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['code', 'hostId', 'hostName', 'hostRating', 'guestId', 'guestName', 'guestRating', 'whiteId', 'blackId', 'ranked', 'category', 'timeControlId', 'timeControlLabel', 'initialSeconds', 'incrementSeconds', 'status', 'fen', 'pgn', 'moves', 'sanMoves', 'turn', 'whiteTimeMs', 'blackTimeMs', 'lastMoveAt', 'result', 'terminationReason', 'drawOfferBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['code', 'hostId', 'hostName', 'hostRating', 'guestId', 'guestName', 'guestRating', 'whiteId', 'blackId', 'ranked', 'category', 'timeControlId', 'timeControlLabel', 'initialSeconds', 'incrementSeconds', 'status', 'fen', 'pgn', 'moves', 'sanMoves', 'turn', 'whiteTimeMs', 'blackTimeMs', 'lastMoveAt', 'result', 'terminationReason', 'drawOfferBy', 'drawDeclinedAt', 'drawDeclinedBy', 'createdAt', 'updatedAt'])
         && data.code is string && data.code.size() >= 4 && data.code.size() <= 12 && data.code.matches('^[A-Z0-9]+$')
         && data.hostId is string && data.hostId.size() <= 128
         && data.hostName is string && data.hostName.size() <= 64
@@ -162,6 +162,8 @@ service cloud.firestore {
         && data.result in ['white_win', 'black_win', 'draw', 'aborted', 'ongoing']
         && (!('terminationReason' in data) || data.terminationReason == null || (data.terminationReason is string && data.terminationReason.size() <= 40))
         && (!('drawOfferBy' in data) || data.drawOfferBy == null || data.drawOfferBy in ['w', 'b'])
+        && (!('drawDeclinedAt' in data) || data.drawDeclinedAt == null || (data.drawDeclinedAt is number && data.drawDeclinedAt >= 0 && data.drawDeclinedAt <= 9999999999999))
+        && (!('drawDeclinedBy' in data) || data.drawDeclinedBy == null || data.drawDeclinedBy in ['w', 'b'])
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -376,7 +378,7 @@ service cloud.firestore {
             && incoming().guestId == existing().guestId
             && incoming().blackId == existing().blackId
             && (request.auth.uid == existing().hostId || request.auth.uid == existing().guestId)
-            && incoming().diff(existing()).affectedKeys().hasOnly(['fen', 'pgn', 'moves', 'sanMoves', 'turn', 'whiteTimeMs', 'blackTimeMs', 'lastMoveAt', 'status', 'result', 'terminationReason', 'drawOfferBy', 'updatedAt'])
+            && incoming().diff(existing()).affectedKeys().hasOnly(['fen', 'pgn', 'moves', 'sanMoves', 'turn', 'whiteTimeMs', 'blackTimeMs', 'lastMoveAt', 'status', 'result', 'terminationReason', 'drawOfferBy', 'drawDeclinedAt', 'drawDeclinedBy', 'updatedAt'])
           )
           ||
           // Action: Host cancels waiting room

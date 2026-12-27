@@ -1,12 +1,13 @@
 import { buildPublicAssetUrl } from './aiCharacters';
 
-export type ChessSoundKind = 'move' | 'capture' | 'check' | 'castle' | 'gameover' | 'lowtime';
+export type ChessSoundKind = 'move' | 'capture' | 'check' | 'castle' | 'gameover' | 'lowtime' | 'draw_declined';
 
 export const CHESS_SFX_PATHS = {
   moveA: 'audio/chess/move-a.mp3',
   moveB: 'audio/chess/move-b.mp3',
   castleRook: 'audio/chess/castle-rook.mp3',
   capture: 'audio/chess/capture.mp3',
+  drawDeclined: 'audio/chess/draw-declined.mp3',
 } as const;
 
 type SfxKey = keyof typeof CHESS_SFX_PATHS;
@@ -49,6 +50,13 @@ export function classifyMoveSoundKind(move: {
     return 'capture';
   }
   return 'move';
+}
+
+export function didDrawOfferGetDeclined(
+  prevDeclinedAt: number | null | undefined,
+  nextDeclinedAt: number | null | undefined,
+): boolean {
+  return typeof nextDeclinedAt === 'number' && nextDeclinedAt > 0 && nextDeclinedAt !== prevDeclinedAt;
 }
 
 function getCtx(): AudioContext | null {
@@ -185,6 +193,17 @@ export function playChessSound(kind: ChessSoundKind, enabled: boolean): void {
         playTone(392, 0.14, 'triangle', 0.08);
         setTimeout(() => playTone(523, 0.22, 'triangle', 0.08), 140);
         break;
+      case 'draw_declined': {
+        if (!playBuffer('drawDeclined', 0.95)) {
+          void preloadChessSounds();
+          if (typeof Audio !== 'undefined') {
+            const audio = new Audio(resolveChessSfxUrl(CHESS_SFX_PATHS.drawDeclined, getBaseUrl()));
+            audio.volume = 0.92;
+            audio.play().catch(() => {});
+          }
+        }
+        break;
+      }
     }
   } catch {
     // ignore autoplay restriction errors

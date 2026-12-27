@@ -17,7 +17,7 @@ import {
 import type { OnlineRoom, PieceColor, PieceType, RoomMessage, SavedGame } from '../types/chess';
 import { TERMINATION_LABELS_VI, TIME_CONTROLS } from '../utils/constants';
 import { evaluateChessGameStatus, reconstructChessGame } from '../utils/chessRules';
-import { classifyMoveSoundKind, formatClock, playChessSound, preloadChessSounds } from '../utils/sound';
+import { classifyMoveSoundKind, didDrawOfferGetDeclined, formatClock, playChessSound, preloadChessSounds } from '../utils/sound';
 import { Chessboard } from '../components/Chessboard';
 import { GameResultModal } from '../components/GameResultModal';
 
@@ -63,7 +63,12 @@ export const PlayOnlinePage: React.FC = () => {
   const recordCompletedGameRef = useRef(recordCompletedGame);
   const soundEnabledRef = useRef(settings.soundEnabled);
   const showToastRef = useRef(showToast);
-  const lastRoomSoundRef = useRef<{ roomId: string; moveCount: number; finished: boolean } | null>(null);
+  const lastRoomSoundRef = useRef<{
+    roomId: string;
+    moveCount: number;
+    finished: boolean;
+    lastDrawDeclinedAt: number | null;
+  } | null>(null);
 
   useEffect(() => {
     recordCompletedGameRef.current = recordCompletedGame;
@@ -116,9 +121,24 @@ export const PlayOnlinePage: React.FC = () => {
         const isFinished = room.status === 'finished';
         const prevSound = lastRoomSoundRef.current;
 
+        const nextDeclinedAt = room.drawDeclinedAt ?? null;
         if (!prevSound || prevSound.roomId !== room.id) {
-          lastRoomSoundRef.current = { roomId: room.id, moveCount, finished: isFinished };
+          lastRoomSoundRef.current = {
+            roomId: room.id,
+            moveCount,
+            finished: isFinished,
+            lastDrawDeclinedAt: nextDeclinedAt,
+          };
         } else {
+          if (didDrawOfferGetDeclined(prevSound.lastDrawDeclinedAt, nextDeclinedAt)) {
+            playChessSound('draw_declined', soundEnabledRef.current);
+            if (currentUid) {
+              const myColor: PieceColor = room.whiteId === currentUid ? 'w' : 'b';
+              if (room.drawDeclinedBy && room.drawDeclinedBy !== myColor) {
+                showToastRef.current('Đối thủ đã từ chối lời xin hòa.', 'info');
+              }
+            }
+          }
           if (isFinished && !prevSound.finished) {
             playChessSound('gameover', soundEnabledRef.current);
           } else if (moveCount > prevSound.moveCount && currentUid) {
@@ -138,7 +158,12 @@ export const PlayOnlinePage: React.FC = () => {
               );
             }
           }
-          lastRoomSoundRef.current = { roomId: room.id, moveCount, finished: isFinished };
+          lastRoomSoundRef.current = {
+            roomId: room.id,
+            moveCount,
+            finished: isFinished,
+            lastDrawDeclinedAt: nextDeclinedAt,
+          };
         }
 
         setActiveRoom(room);
@@ -472,6 +497,40 @@ export const PlayOnlinePage: React.FC = () => {
     }
   };
 
+  const handleDeclineDraw = async () => {
+    if (!activeRoom || !firebaseUser) return;
+    const myColor: PieceColor = activeRoom.whiteId === firebaseUser.uid ? 'w' : 'b';
+    const now = Date.now();
+    const prevLastDeclinedAt = lastRoomSoundRef.current?.lastDrawDeclinedAt ?? null;
+    if (lastRoomSoundRef.current && lastRoomSoundRef.current.roomId === activeRoom.id) {
+      lastRoomSoundRef.current = { ...lastRoomSoundRef.current, lastDrawDeclinedAt: now };
+    } else {
+      lastRoomSoundRef.current = {
+        roomId: activeRoom.id,
+        moveCount: activeRoom.sanMoves?.length ?? 0,
+        finished: activeRoom.status === 'finished',
+        lastDrawDeclinedAt: now,
+      };
+    }
+    playChessSound('draw_declined', soundEnabledRef.current);
+    try {
+      await pushRoomUpdate(activeRoom.id, {
+        drawOfferBy: null,
+        drawDeclinedAt: now,
+        drawDeclinedBy: myColor,
+      });
+      showToast('Bạn đã từ chối lời xin hòa.', 'info');
+    } catch {
+      if (lastRoomSoundRef.current && lastRoomSoundRef.current.roomId === activeRoom.id) {
+        lastRoomSoundRef.current = {
+          ...lastRoomSoundRef.current,
+          lastDrawDeclinedAt: prevLastDeclinedAt,
+        };
+      }
+      showToast('Không thể gửi phản hồi từ chối hòa.', 'error');
+    }
+  };
+
   if (activeRoom) {
     const myColor: PieceColor = activeRoom.whiteId === firebaseUser.uid ? 'w' : 'b';
     const currentTurn = getFenTurn(activeRoom.fen, activeRoom.turn);
@@ -589,8 +648,8 @@ export const PlayOnlinePage: React.FC = () => {
                   </button>
                   <button
                     type="button"
-                    onClick={() => pushRoomUpdate(activeRoom.id, { drawOfferBy: null })}
-                    className="py-1.5 rounded-lg bg-[#101827] border border-[#1E293B] text-[#94A3B8] text-xs"
+                    onClick={() => void handleDeclineDraw()}
+                    className="py-1.5 rounded-lg bg-[#101827] border border-[#1E293B] text-[#94A3B8] text-xs cursor-pointer"
                   >
                     Từ chối
                   </button>
@@ -724,11 +783,12 @@ export const PlayOnlinePage: React.FC = () => {
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
+                  disabled={activeRoom.drawOfferBy === myColor}
                   onClick={() => pushRoomUpdate(activeRoom.id, { drawOfferBy: myColor })}
-                  className="rounded-xl py-2.5 text-xs font-semibold bg-[#0B1120] border border-[#1E293B] text-[#F8FAFC] flex items-center justify-center gap-1.5 min-h-[44px]"
+                  className="rounded-xl py-2.5 text-xs font-semibold bg-[#0B1120] border border-[#1E293B] text-[#F8FAFC] flex items-center justify-center gap-1.5 min-h-[44px] disabled:opacity-55 disabled:cursor-not-allowed"
                 >
                   <Handshake className="w-4 h-4" />
-                  Xin hòa
+                  {activeRoom.drawOfferBy === myColor ? 'Đã xin hòa' : 'Xin hòa'}
                 </button>
                 <button
                   type="button"

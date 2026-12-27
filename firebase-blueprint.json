@@ -176,6 +176,9 @@
         "whiteTimeMs": { "type": "number" },
         "blackTimeMs": { "type": "number" },
         "result": { "type": "string", "enum": ["white_win", "black_win", "draw", "aborted", "ongoing"] },
+        "drawOfferBy": { "type": "string", "enum": ["w", "b"] },
+        "drawDeclinedAt": { "type": "number" },
+        "drawDeclinedBy": { "type": "string", "enum": ["w", "b"] },
         "createdAt": { "type": "object" },
         "updatedAt": { "type": "object" }
       },

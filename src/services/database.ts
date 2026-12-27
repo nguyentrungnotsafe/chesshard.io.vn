@@ -508,6 +508,8 @@ export async function createOnlineRoom(params: {
       result: 'ongoing',
       terminationReason: null,
       drawOfferBy: null,
+      drawDeclinedAt: null,
+      drawDeclinedBy: null,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
@@ -536,6 +538,8 @@ export async function createOnlineRoom(params: {
     result: 'ongoing',
     terminationReason: null,
     drawOfferBy: null,
+    drawDeclinedAt: null,
+    drawDeclinedBy: null,
     createdAt: Date.now(),
     updatedAt: Date.now(),
   };
@@ -631,6 +635,8 @@ export function subscribeToRoom(
         whiteTimeMs: Number.isFinite(Number(d.whiteTimeMs)) ? Number(d.whiteTimeMs) : 0,
         blackTimeMs: Number.isFinite(Number(d.blackTimeMs)) ? Number(d.blackTimeMs) : 0,
         lastMoveAt: toMillis(d.lastMoveAt),
+        drawDeclinedAt: typeof d.drawDeclinedAt === 'number' && Number.isFinite(d.drawDeclinedAt) ? d.drawDeclinedAt : null,
+        drawDeclinedBy: d.drawDeclinedBy === 'w' || d.drawDeclinedBy === 'b' ? d.drawDeclinedBy : null,
         createdAt: toMillis(d.createdAt),
         updatedAt: toMillis(d.updatedAt),
       });
