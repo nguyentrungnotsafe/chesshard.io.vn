@@ -1,8 +1,18 @@
-import type { AIDifficulty } from '../types/chess';
+import type { AIDifficulty, PieceColor, PieceType } from '../types/chess';
 
 export interface AICharacterLine {
   text: string;
   audioPublicPath?: string;
+  /** Optional filter: only trigger when this exact piece moved (e.g., 'q', 'r', 'b', 'n', 'k', 'p'). */
+  pieces?: PieceType[];
+  /** Optional filter: only trigger on a double check. */
+  requireDoubleCheck?: boolean;
+  /** Optional filter: only trigger when ending by checkmate (never timeout/resignation). */
+  requireCheckmate?: boolean;
+  /** Optional filter: only trigger when the opponent (human player) plays this color. */
+  opponentColor?: PieceColor;
+  /** Optional filter: only trigger when the player plays an early Bongcloud King walk. */
+  requireBongcloud?: boolean;
 }
 
 export interface AICharacter {
@@ -187,6 +197,166 @@ export const AI_CHARACTERS: AICharacter[] = [
       ],
     },
   },
+  {
+    id: 'nguyen_hoang_tuan',
+    name: 'Nguyễn Hoàng Tuấn',
+    elo: 2217,
+    titleVi: 'Kiện tướng điềm tĩnh',
+    descriptionVi: 'Đọc thế cờ sâu sắc, khai cuộc chắc chắn và tận dụng sai lầm rất sắc bén.',
+    avatarPublicPath: 'assets/aistudio/images__1__66e51dd4.jpeg',
+    initials: 'HT',
+    difficulty: {
+      level: 11,
+      name: 'Nguyễn Hoàng Tuấn',
+      labelVi: 'Nhân vật · 2217 ELO',
+      labelEn: 'Character · 2217 ELO',
+      estimatedLabel: '2217',
+      skillLevel: 18,
+      uciLimitStrength: true,
+      uciElo: 2217,
+      depth: 10,
+      moveTimeMs: 1000,
+      multiPv: 1,
+      errorRate: 0,
+      maxBlunderCp: 0,
+    },
+    reactions: {
+      start: [
+        {
+          text: 'Hế hế hế hế! Mấy giờ mà còn nói đôi công?',
+          audioPublicPath: 'audio/nht/start_doi_cong.mp3',
+        },
+        {
+          text: 'Trăm năm thì gà vẫn cứ là gà! Hế hế hế hế!',
+          audioPublicPath: 'audio/nht/start_ga.mp3',
+        },
+        {
+          text: 'Hí hí hí hí hí! Rinh keng linh tinh sinh!',
+          audioPublicPath: 'audio/nht/start_ring_keng.mp3',
+        },
+      ],
+      move: [
+        {
+          text: 'Xuất chiêu Hoàng hậu rủ đi nhậu!',
+          audioPublicPath: 'audio/nht/queen_ru_di_nhau.mp3',
+          pieces: ['q'],
+        },
+        {
+          text: 'Thi triển YouTuber lái container!',
+          audioPublicPath: 'audio/nht/rook_container.mp3',
+          pieces: ['r'],
+        },
+        {
+          text: 'Xuất chiêu xe buýt hai tầng!',
+          audioPublicPath: 'audio/nht/rook_xe_buyt.mp3',
+          pieces: ['r'],
+        },
+        {
+          text: 'Thi triển voi chiến chảy nước miếng!',
+          audioPublicPath: 'audio/nht/bishop_voi_chien.mp3',
+          pieces: ['b'],
+        },
+        {
+          text: 'Âm thầm chuẩn bị một mưu đồ đen tối!',
+          audioPublicPath: 'audio/nht/move_muu_do.mp3',
+        },
+        {
+          text: 'Chưa dừng lại ở đó!',
+          audioPublicPath: 'audio/nht/move_chua_dung_lai.mp3',
+        },
+        { text: 'Kiểm soát trung tâm trước đã.' },
+        { text: 'Để tôi tính kỹ thêm một nhịp.' },
+        { text: 'Nước này giữ cấu trúc tốt rất ổn.' },
+      ],
+      capture: [
+        {
+          text: 'Hế hế hế hế! Này thì thủ dẻo này! Tưởng thơm!',
+          audioPublicPath: 'audio/nht/capture_thu_deo.mp3',
+        },
+        {
+          text: 'Xuất chiêu tiên ông cưỡi công nông!',
+          audioPublicPath: 'audio/nht/move_tien_ong.mp3',
+        },
+        {
+          text: 'Xuất chiêu lớp chép đi mua dép!',
+          audioPublicPath: 'audio/nht/move_lop_chep.mp3',
+        },
+      ],
+      playerCaptures: [
+        {
+          text: 'Sử dụng khai cuộc Bongcloud mới học được trong sách để chọc tức đối thủ!',
+          audioPublicPath: 'audio/nht/bongcloud.mp3',
+          requireBongcloud: true,
+        },
+        {
+          text: 'Không ngờ lại gặp phải thằng liều đứng chờ sẵn!',
+          audioPublicPath: 'audio/nht/player_cap_thang_lieu.mp3',
+        },
+      ],
+      givesCheck: [
+        {
+          text: 'Tung đòn chiếu đôi!',
+          audioPublicPath: 'audio/nht/double_check.mp3',
+          requireDoubleCheck: true,
+        },
+        {
+          text: 'Hí hí hí hí! Đỡ bằng niềm tin à?',
+          audioPublicPath: 'audio/nht/check_niem_tin.mp3',
+        },
+        {
+          text: 'Lạnh lùng xuất chiêu Messi đi bắn bi!',
+          audioPublicPath: 'audio/nht/check_messi.mp3',
+        },
+      ],
+      getsChecked: [
+        {
+          text: 'Chiếu hết á? Mỡ đấy mà húp! Hế hế hế hế!',
+          audioPublicPath: 'audio/nht/checked_mo_day.mp3',
+        },
+        {
+          text: 'Cực chẳng đã!',
+          audioPublicPath: 'audio/nht/checked_cuc_chang_da.mp3',
+        },
+        {
+          text: 'Bí nước!',
+          audioPublicPath: 'audio/nht/checked_bi_nuoc.mp3',
+        },
+      ],
+      playerWins: [
+        { text: 'Chúc mừng bạn! Một ván đấu rất đáng nể.' },
+      ],
+      characterWins: [
+        {
+          text: 'Chiếu hết trong sự đứng hình của đen!',
+          audioPublicPath: 'audio/nht/mate_dung_hinh.mp3',
+          requireCheckmate: true,
+          opponentColor: 'b',
+        },
+        {
+          text: 'Chiếu hết trong sự bất lực của đen!',
+          audioPublicPath: 'audio/nht/mate_bat_luc.mp3',
+          requireCheckmate: true,
+          opponentColor: 'b',
+        },
+        {
+          text: 'Chiếu hết trong sự ngỡ ngàng của đen!',
+          audioPublicPath: 'audio/nht/mate_ngo_ngang.mp3',
+          requireCheckmate: true,
+          opponentColor: 'b',
+        },
+        {
+          text: 'Chiếu hết trong sự sững sờ của trắng!',
+          audioPublicPath: 'audio/nht/mate_sung_so.mp3',
+          requireCheckmate: true,
+          opponentColor: 'w',
+        },
+        { text: 'Cảm ơn bạn vì ván cờ hay. Hẹn tái đấu nhé.' },
+      ],
+      draw: [
+        { text: 'Hòa là kết quả công bằng. Cả hai đều đánh chặt tay.' },
+      ],
+    },
+  },
 ];
 
 export function getAiCharacterById(characterId?: string | null): AICharacter | null {
@@ -287,15 +457,129 @@ export function pickNormalMoveLine(
   moveCount: number,
   options?: PickCharacterLineOptions,
 ): AICharacterLine {
-  const voiced = character.reactions.move.filter((l) => Boolean(l.audioPublicPath));
+  const generalPool = character.reactions.move.filter((l) => !l.pieces?.length);
+  const pool = generalPool.length > 0 ? generalPool : character.reactions.move;
+  const voiced = pool.filter((l) => Boolean(l.audioPublicPath));
   if (voiced.length > 0 && (moveCount === 2 || moveCount === 3 || moveCount % 4 === 0)) {
     return chooseFromPool(voiced, options ?? {});
   }
-  const silent = character.reactions.move.filter((l) => !l.audioPublicPath);
+  const silent = pool.filter((l) => !l.audioPublicPath);
   if (silent.length > 0) {
     return silent[Math.abs(moveCount) % silent.length];
   }
-  return pickCharacterLine(character, 'move', options ?? { seedIndex: moveCount });
+  return chooseFromPool(pool, options ?? { seedIndex: moveCount });
+}
+
+export interface CharacterMoveContext {
+  piece: PieceType;
+  captured?: boolean;
+  inCheck?: boolean;
+  isDoubleCheck?: boolean;
+  moveCount: number;
+  hadUserVoice?: boolean;
+}
+
+/**
+ * Picks a move-accurate reaction line when an AI character makes a move.
+ * Priority: double check > check > piece-specific special line > capture > paced normal move.
+ */
+export function pickCharacterMoveLine(
+  character: AICharacter,
+  ctx: CharacterMoveContext,
+  options?: PickCharacterLineOptions,
+): AICharacterLine | null {
+  if (ctx.inCheck) {
+    if (ctx.isDoubleCheck) {
+      const doubleLines = character.reactions.givesCheck.filter((l) => l.requireDoubleCheck);
+      if (doubleLines.length > 0) {
+        return chooseFromPool(doubleLines, options ?? {});
+      }
+    }
+    const checkPool = character.reactions.givesCheck.filter((l) => !l.requireDoubleCheck);
+    if (checkPool.length > 0) {
+      return chooseFromPool(checkPool, options ?? {});
+    }
+    return pickCharacterLine(character, 'givesCheck', options);
+  }
+
+  const pieceLines = character.reactions.move.filter((l) => l.pieces?.includes(ctx.piece));
+  if (pieceLines.length > 0 && (ctx.captured || ctx.moveCount <= 12 || ctx.moveCount % 2 === 0)) {
+    if (!ctx.hadUserVoice || ctx.captured) {
+      return chooseFromPool(pieceLines, options ?? {});
+    }
+  }
+
+  if (ctx.captured) {
+    return pickCharacterLine(character, 'capture', options);
+  }
+
+  if (ctx.hadUserVoice) {
+    return null;
+  }
+
+  return pickNormalMoveLine(character, ctx.moveCount, options);
+}
+
+export interface CharacterPlayerMoveContext {
+  captured?: boolean;
+  inCheck?: boolean;
+  isBongcloud?: boolean;
+}
+
+/**
+ * Picks an accurate reaction line immediately after the human player moves.
+ */
+export function pickCharacterPlayerMoveLine(
+  character: AICharacter,
+  ctx: CharacterPlayerMoveContext,
+  options?: PickCharacterLineOptions,
+): AICharacterLine | null {
+  if (ctx.isBongcloud) {
+    const bongLines = character.reactions.playerCaptures.filter((l) => l.requireBongcloud);
+    if (bongLines.length > 0) {
+      return chooseFromPool(bongLines, options ?? {});
+    }
+  }
+  if (ctx.inCheck) {
+    return pickCharacterLine(character, 'getsChecked', options);
+  }
+  if (ctx.captured) {
+    const capPool = character.reactions.playerCaptures.filter((l) => !l.requireBongcloud);
+    if (capPool.length > 0) {
+      return chooseFromPool(capPool, options ?? {});
+    }
+  }
+  return null;
+}
+
+export interface CharacterFinishContext {
+  isCheckmate: boolean;
+  opponentColor: PieceColor;
+}
+
+/**
+ * Picks an end-of-game line matching checkmate vs non-checkmate and exact player color ("của đen"/"của trắng").
+ */
+export function pickCharacterFinishLine(
+  character: AICharacter,
+  trigger: 'playerWins' | 'characterWins' | 'draw',
+  ctx: CharacterFinishContext,
+  options?: PickCharacterLineOptions,
+): AICharacterLine {
+  const pool = character.reactions[trigger];
+  if (trigger === 'characterWins' && ctx.isCheckmate) {
+    const exactColorMate = pool.filter(
+      (l) => l.requireCheckmate && (!l.opponentColor || l.opponentColor === ctx.opponentColor),
+    );
+    if (exactColorMate.length > 0) {
+      return chooseFromPool(exactColorMate, options ?? {});
+    }
+  }
+  const nonMate = pool.filter((l) => !l.requireCheckmate);
+  if (nonMate.length > 0) {
+    return chooseFromPool(nonMate, options ?? {});
+  }
+  return chooseFromPool(pool, options ?? {});
 }
 
 /**

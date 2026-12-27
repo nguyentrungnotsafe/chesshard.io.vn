@@ -37,8 +37,10 @@ import {
   formatAiOpponentLabel,
   getAiCharacterById,
   pickChaoticMoveUci,
+  pickCharacterFinishLine,
   pickCharacterLine,
-  pickNormalMoveLine,
+  pickCharacterMoveLine,
+  pickCharacterPlayerMoveLine,
   resolveAiOpponent,
   type AICharacterLine,
 } from '../utils/aiCharacters';
@@ -164,9 +166,12 @@ export const PlayAIPage: React.FC = () => {
       if (selectedCharacter) {
         const trigger =
           winner === 'draw' ? 'draw' : winner === userColor ? 'playerWins' : 'characterWins';
-        const line = pickCharacterLine(selectedCharacter, trigger, {
-          avoidAudioPath: lastCharacterAudioRef.current,
-        });
+        const line = pickCharacterFinishLine(
+          selectedCharacter,
+          trigger,
+          { isCheckmate: reason === 'checkmate', opponentColor: userColor },
+          { avoidAudioPath: lastCharacterAudioRef.current },
+        );
         if (line.audioPublicPath) lastCharacterAudioRef.current = line.audioPublicPath;
         setCharacterLine(line);
         playCharacterLine(line);
@@ -319,19 +324,23 @@ export const PlayAIPage: React.FC = () => {
           if (selectedCharacter) {
             const hadUserVoice = userMoveVoicedRef.current;
             userMoveVoicedRef.current = false;
-            const line = chess.inCheck()
-              ? pickCharacterLine(selectedCharacter, 'givesCheck', {
-                  avoidAudioPath: lastCharacterAudioRef.current,
-                })
-              : move.captured
-              ? pickCharacterLine(selectedCharacter, 'capture', {
-                  avoidAudioPath: lastCharacterAudioRef.current,
-                })
-              : hadUserVoice
-              ? null
-              : pickNormalMoveLine(selectedCharacter, chess.history().length, {
-                  avoidAudioPath: lastCharacterAudioRef.current,
-                });
+            const inCheck = chess.inCheck();
+            const kingSq = inCheck ? chess.findPiece({ type: 'k', color: chess.turn() })[0] : undefined;
+            const isDoubleCheck = Boolean(
+              inCheck && kingSq && chess.attackers(kingSq, move.color).length >= 2,
+            );
+            const line = pickCharacterMoveLine(
+              selectedCharacter,
+              {
+                piece: move.piece,
+                captured: Boolean(move.captured),
+                inCheck,
+                isDoubleCheck,
+                moveCount: chess.history().length,
+                hadUserVoice,
+              },
+              { avoidAudioPath: lastCharacterAudioRef.current },
+            );
             if (line) {
               setCharacterLine(line);
               if (line.audioPublicPath) {
@@ -442,7 +451,7 @@ export const PlayAIPage: React.FC = () => {
     userMoveVoicedRef.current = false;
     lastCharacterAudioRef.current = null;
     if (selectedCharacter) {
-      const openingLine = pickCharacterLine(selectedCharacter, 'start', 0);
+      const openingLine = pickCharacterLine(selectedCharacter, 'start');
       if (openingLine.audioPublicPath) {
         lastCharacterAudioRef.current = openingLine.audioPublicPath;
       }
@@ -550,15 +559,21 @@ export const PlayAIPage: React.FC = () => {
 
       userMoveVoicedRef.current = false;
       if (selectedCharacter) {
-        const line = chess.inCheck()
-          ? pickCharacterLine(selectedCharacter, 'getsChecked', {
-              avoidAudioPath: lastCharacterAudioRef.current,
-            })
-          : move.captured
-          ? pickCharacterLine(selectedCharacter, 'playerCaptures', {
-              avoidAudioPath: lastCharacterAudioRef.current,
-            })
-          : null;
+        const isBongcloud =
+          move.piece === 'k' &&
+          !move.flags.includes('k') &&
+          !move.flags.includes('q') &&
+          chess.history().length <= 12 &&
+          ['e2', 'e7', 'd2', 'd7', 'f2', 'f7'].includes(move.to);
+        const line = pickCharacterPlayerMoveLine(
+          selectedCharacter,
+          {
+            captured: Boolean(move.captured),
+            inCheck: chess.inCheck(),
+            isBongcloud,
+          },
+          { avoidAudioPath: lastCharacterAudioRef.current },
+        );
         if (line) {
           setCharacterLine(line);
           if (line.audioPublicPath) {
@@ -704,21 +719,27 @@ export const PlayAIPage: React.FC = () => {
               </div>
 
               <div className={`grid gap-3 ${AI_CHARACTERS.length === 1 ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'}`}>
-                {AI_CHARACTERS.map((char) => {
+                {AI_CHARACTERS.map((char, idx) => {
                   const active = selectedCharacterId === char.id;
+                  const isWideOddCard =
+                    AI_CHARACTERS.length > 1 &&
+                    AI_CHARACTERS.length % 2 === 1 &&
+                    idx === AI_CHARACTERS.length - 1;
                   return (
                     <button
                       key={char.id}
                       type="button"
                       onClick={() => setSelectedCharacterId(char.id)}
                       aria-pressed={active}
-                      className={`p-4 rounded-[8px] border text-left transition-colors flex items-center gap-4 min-h-[88px] ${
+                      className={`p-3.5 sm:p-4 rounded-[8px] border text-left transition-colors flex items-center gap-3.5 sm:gap-4 min-h-[84px] ${
+                        isWideOddCard ? 'sm:col-span-2' : ''
+                      } ${
                         active
                           ? 'bg-[#101A2C] border-[#4092FF]'
                           : 'bg-[#0A0E16] border-white/[0.08] hover:border-white/[0.22]'
                       }`}
                     >
-                      <AiCharacterAvatar character={char} size={60} rounded="full" active={active} />
+                      <AiCharacterAvatar character={char} size={58} rounded="full" active={active} />
                       <div className="min-w-0 flex-1 space-y-1">
                         <p className="font-display text-[17px] font-semibold text-[#F2F0EC] leading-tight truncate">
                           {char.name}
@@ -728,7 +749,7 @@ export const PlayAIPage: React.FC = () => {
                           <span aria-hidden="true"> · </span>
                           <span>{char.titleVi}</span>
                         </p>
-                        {AI_CHARACTERS.length === 1 && (
+                        {(AI_CHARACTERS.length === 1 || isWideOddCard) && (
                           <p className="text-[12.5px] text-[#7D8696] leading-snug line-clamp-1">
                             {char.descriptionVi}
                           </p>

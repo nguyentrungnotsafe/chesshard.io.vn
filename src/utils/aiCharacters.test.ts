@@ -9,7 +9,10 @@ import {
   getAiCharacterById,
   getAiCharacterByPlayerId,
   pickChaoticMoveUci,
+  pickCharacterFinishLine,
   pickCharacterLine,
+  pickCharacterMoveLine,
+  pickCharacterPlayerMoveLine,
   pickCharacterReaction,
   pickNormalMoveLine,
   resolveAiOpponent,
@@ -150,5 +153,72 @@ test('AI_CHARACTERS includes Tuất with ELO 1, avatar on disk, and chaotic move
   assert.equal(pickChaoticMoveUci(moves, () => 0), 'a7a6');
   assert.equal(pickChaoticMoveUci(moves, () => 0.99), 'e7e8q');
   assert.equal(pickChaoticMoveUci([]), null);
+});
+
+test('AI_CHARACTERS includes Nguyễn Hoàng Tuấn with ELO 2217 and avatar on disk', () => {
+  const tuan = getAiCharacterById('nguyen_hoang_tuan');
+  assert.ok(tuan);
+  assert.equal(tuan.name, 'Nguyễn Hoàng Tuấn');
+  assert.equal(tuan.elo, 2217);
+  assert.equal(tuan.difficulty.estimatedLabel, '2217');
+  assert.equal(tuan.difficulty.uciElo, 2217);
+  assert.equal(tuan.difficulty.uciLimitStrength, true);
+  assert.equal(tuan.difficulty.errorRate, 0);
+  assert.equal(tuan.avatarPublicPath, 'assets/aistudio/images__1__66e51dd4.jpeg');
+  const avatarPath = path.resolve(process.cwd(), 'public', tuan.avatarPublicPath);
+  assert.equal(fs.existsSync(avatarPath), true, `Missing Nguyễn Hoàng Tuấn avatar: ${avatarPath}`);
+
+  const resolved = resolveAiOpponent('nguyen_hoang_tuan', 6, AI_LEVELS);
+  assert.equal(resolved.opponentId, 'bot_nguyen_hoang_tuan');
+  assert.equal(resolved.opponentLabel, 'Nguyễn Hoàng Tuấn (2217)');
+  assert.equal(formatAiOpponentLabel(tuan, tuan.difficulty), 'Nguyễn Hoàng Tuấn (2217)');
+  assert.equal(getAiCharacterByPlayerId('bot_nguyen_hoang_tuan')?.name, 'Nguyễn Hoàng Tuấn');
+  assert.ok(pickCharacterReaction(tuan, 'start', 0).length > 0);
+
+  const allVoiced = Object.values(tuan.reactions)
+    .flat()
+    .map((l) => l.audioPublicPath)
+    .filter((p): p is string => Boolean(p));
+  assert.equal(allVoiced.length, 24);
+  assert.equal(new Set(allVoiced).size, 24);
+  for (const rel of allVoiced) {
+    const diskPath = path.resolve(process.cwd(), 'public', rel);
+    assert.equal(fs.existsSync(diskPath), true, `Missing NHT voice clip: ${diskPath}`);
+  }
+
+  // Exact move-accurate selection
+  assert.equal(
+    pickCharacterMoveLine(tuan, { piece: 'q', inCheck: true, isDoubleCheck: true, moveCount: 10 })?.audioPublicPath,
+    'audio/nht/double_check.mp3',
+  );
+  assert.equal(
+    pickCharacterMoveLine(tuan, { piece: 'q', moveCount: 6 }, { random: () => 0 })?.audioPublicPath,
+    'audio/nht/queen_ru_di_nhau.mp3',
+  );
+  assert.equal(
+    pickCharacterMoveLine(tuan, { piece: 'b', moveCount: 8 }, { random: () => 0 })?.audioPublicPath,
+    'audio/nht/bishop_voi_chien.mp3',
+  );
+  const rookLine = pickCharacterMoveLine(tuan, { piece: 'r', moveCount: 8 }, { random: () => 0 });
+  assert.ok(
+    rookLine?.audioPublicPath === 'audio/nht/rook_container.mp3' ||
+      rookLine?.audioPublicPath === 'audio/nht/rook_xe_buyt.mp3',
+  );
+  assert.equal(
+    pickCharacterPlayerMoveLine(tuan, { isBongcloud: true })?.audioPublicPath,
+    'audio/nht/bongcloud.mp3',
+  );
+  assert.equal(
+    pickCharacterPlayerMoveLine(tuan, { captured: true })?.audioPublicPath,
+    'audio/nht/player_cap_thang_lieu.mp3',
+  );
+
+  // Color-matched checkmate vs non-checkmate win
+  const mateVsWhite = pickCharacterFinishLine(tuan, 'characterWins', { isCheckmate: true, opponentColor: 'w' });
+  assert.equal(mateVsWhite.audioPublicPath, 'audio/nht/mate_sung_so.mp3');
+  const mateVsBlack = pickCharacterFinishLine(tuan, 'characterWins', { isCheckmate: true, opponentColor: 'b' });
+  assert.ok(mateVsBlack.text.includes('đen'));
+  const timeoutWin = pickCharacterFinishLine(tuan, 'characterWins', { isCheckmate: false, opponentColor: 'b' });
+  assert.equal(timeoutWin.audioPublicPath, undefined);
 });
 
