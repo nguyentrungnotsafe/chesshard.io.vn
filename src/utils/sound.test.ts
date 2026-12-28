@@ -11,7 +11,7 @@ import {
 
 test('all chess SFX files exist and stay within expected size bounds', () => {
   const entries = Object.entries(CHESS_SFX_PATHS);
-  assert.equal(entries.length, 5);
+  assert.equal(entries.length, 6);
   for (const [key, relPath] of entries) {
     const absPath = path.resolve(process.cwd(), 'public', relPath);
     assert.equal(fs.existsSync(absPath), true, `Missing SFX asset for ${key}: ${absPath}`);
@@ -33,6 +33,10 @@ test('resolveChessSfxUrl handles root and GitHub Pages subpath base URLs', () =>
   assert.equal(
     resolveChessSfxUrl(CHESS_SFX_PATHS.castleRook, '/chesshard.io.vn'),
     '/chesshard.io.vn/audio/chess/castle-rook.mp3',
+  );
+  assert.equal(
+    resolveChessSfxUrl(CHESS_SFX_PATHS.check, '/chesshard.io.vn/'),
+    '/chesshard.io.vn/audio/chess/check.mp3',
   );
   assert.equal(
     resolveChessSfxUrl(CHESS_SFX_PATHS.drawDeclined, '/chesshard.io.vn/'),

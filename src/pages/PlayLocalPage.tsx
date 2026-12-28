@@ -23,13 +23,19 @@ import type {
 } from '../types/chess';
 import { TIME_CONTROLS } from '../utils/constants';
 import { evaluateChessGameStatus } from '../utils/chessRules';
-import { formatClock, playChessSound } from '../utils/sound';
+import { formatClock, playChessSound, preloadChessSounds } from '../utils/sound';
 
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
 export const PlayLocalPage: React.FC = () => {
   const { settings, firebaseUser, recordCompletedGame, showToast } = useApp();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (settings.soundEnabled) {
+      void preloadChessSounds();
+    }
+  }, [settings.soundEnabled]);
 
   const [inGame, setInGame] = useState(false);
   const [whiteName, setWhiteName] = useState('Người chơi Trắng');

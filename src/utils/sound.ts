@@ -7,6 +7,7 @@ export const CHESS_SFX_PATHS = {
   moveB: 'audio/chess/move-b.mp3',
   castleRook: 'audio/chess/castle-rook.mp3',
   capture: 'audio/chess/capture.mp3',
+  check: 'audio/chess/check.mp3',
   drawDeclined: 'audio/chess/draw-declined.mp3',
 } as const;
 
@@ -183,9 +184,23 @@ export function playChessSound(kind: ChessSoundKind, enabled: boolean): void {
         }
         break;
       }
-      case 'check':
-        playTone(520, 0.12, 'square', 0.05);
+      case 'check': {
+        if (!playBuffer('check', 1.0)) {
+          void preloadChessSounds();
+          if (typeof Audio !== 'undefined') {
+            const audio = new Audio(resolveChessSfxUrl(CHESS_SFX_PATHS.check, getBaseUrl()));
+            audio.volume = 0.95;
+            audio.play().catch(() => {
+              playTone(1174.66, 0.16, 'triangle', 0.18);
+              setTimeout(() => playTone(1760, 0.14, 'triangle', 0.14), 75);
+            });
+          } else {
+            playTone(1174.66, 0.16, 'triangle', 0.18);
+            setTimeout(() => playTone(1760, 0.14, 'triangle', 0.14), 75);
+          }
+        }
         break;
+      }
       case 'lowtime':
         playTone(660, 0.08, 'sine', 0.06);
         break;

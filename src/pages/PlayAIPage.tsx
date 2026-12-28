@@ -52,7 +52,7 @@ import {
 } from '../utils/constants';
 import { evaluateChessGameStatus, uciToSan } from '../utils/chessRules';
 import { formatScore, getMaterialBalance } from '../utils/analysis';
-import { formatClock, playChessSound } from '../utils/sound';
+import { formatClock, playChessSound, preloadChessSounds } from '../utils/sound';
 import { AiCharacterAvatar } from '../components/AiCharacterAvatar';
 import { Chessboard, type BoardArrow } from '../components/Chessboard';
 import { GameResultModal } from '../components/GameResultModal';
@@ -126,6 +126,12 @@ export const PlayAIPage: React.FC = () => {
   const delayTimerRef = useRef<number | null>(null);
   const lastCharacterAudioRef = useRef<string | null>(null);
   const userMoveVoicedRef = useRef(false);
+
+  useEffect(() => {
+    if (settings.soundEnabled) {
+      void preloadChessSounds();
+    }
+  }, [settings.soundEnabled]);
 
   const resolvedOpponent = useMemo(
     () => resolveAiOpponent(selectedCharacterId, selectedLevel, AI_LEVELS),
