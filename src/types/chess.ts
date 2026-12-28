@@ -324,3 +324,141 @@ export interface UserSettings {
   language: LanguageCode;
   isPublicProfile: boolean;
 }
+
+export type CommunityPostMediaKind = 'image' | 'video_chunk' | 'video_url';
+
+export interface CommunityPostMediaDoc {
+  id: string;
+  kind: CommunityPostMediaKind;
+  order: number;
+  mime?: string;
+  dataUrl?: string;
+  width?: number;
+  height?: number;
+  videoId?: string;
+  chunkIndex?: number;
+  totalChunks?: number;
+  data?: string;
+  url?: string;
+  provider?: 'youtube' | 'direct';
+}
+
+export interface CommunityPost {
+  id: string;
+  authorId: string;
+  authorUsername: string;
+  authorDisplayName: string;
+  authorPhotoURL: string;
+  authorCountry: string;
+  title: string;
+  body: string;
+  mediaCount: number;
+  imageCount: number;
+  videoCount: number;
+  hasVideo: boolean;
+  sharedPostId?: string;
+  sharedPostTitle?: string;
+  sharedPostAuthorName?: string;
+  sharedPostAuthorUsername?: string;
+  likeCount: number;
+  commentCount: number;
+  shareCount: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface CommunityComment {
+  id: string;
+  authorId: string;
+  authorUsername: string;
+  authorDisplayName: string;
+  authorPhotoURL: string;
+  authorCountry: string;
+  text: string;
+  createdAt: number;
+}
+
+export interface FriendRequestDoc {
+  pairId: string;
+  fromUid: string;
+  toUid: string;
+  fromUsername: string;
+  fromDisplayName: string;
+  fromPhotoURL: string;
+  fromCountry: string;
+  toUsername: string;
+  toDisplayName: string;
+  toPhotoURL: string;
+  toCountry: string;
+  status: 'pending' | 'accepted';
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface FriendshipDoc {
+  pairId: string;
+  userA: string;
+  userB: string;
+  users: string[];
+  userAName: string;
+  userAUsername: string;
+  userAPhotoURL: string;
+  userACountry: string;
+  userBName: string;
+  userBUsername: string;
+  userBPhotoURL: string;
+  userBCountry: string;
+  createdAt: number;
+}
+
+export interface FriendSummary {
+  pairId: string;
+  uid: string;
+  username: string;
+  displayName: string;
+  photoURL: string;
+  country: string;
+  since: number;
+}
+
+export interface DirectChatThread {
+  pairId: string;
+  userA: string;
+  userB: string;
+  users: string[];
+  lastMessageText: string;
+  lastMessageSenderId: string;
+  lastMessageAt: number;
+  lastReadA: number;
+  lastReadB: number;
+}
+
+export interface DirectChatMessage {
+  id: string;
+  senderId: string;
+  text: string;
+  createdAt: number;
+}
+
+export type CommunityNotificationKind =
+  | 'like'
+  | 'comment'
+  | 'share'
+  | 'friend_request'
+  | 'friend_accepted';
+
+export interface CommunityNotification {
+  id: string;
+  kind: CommunityNotificationKind;
+  actorId: string;
+  actorUsername: string;
+  actorDisplayName: string;
+  actorPhotoURL: string;
+  actorCountry: string;
+  postId?: string;
+  postTitle?: string;
+  preview?: string;
+  read: boolean;
+  createdAt: number;
+}
+

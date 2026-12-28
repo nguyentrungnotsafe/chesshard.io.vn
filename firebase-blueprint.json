@@ -256,6 +256,171 @@
         "language": { "type": "string", "enum": ["vi", "en"] },
         "isPublicProfile": { "type": "boolean" }
       }
+    },
+    "CommunityPost": {
+      "title": "CommunityPost",
+      "description": "Public ChessHard community feed post with title, optional body, counters, and optional shared post preview.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorUsername": { "type": "string", "minLength": 3, "maxLength": 24 },
+        "authorDisplayName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "authorPhotoURL": { "type": "string", "maxLength": 50000 },
+        "authorCountry": { "type": "string", "maxLength": 8 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "body": { "type": "string", "maxLength": 2000 },
+        "mediaCount": { "type": "number" },
+        "imageCount": { "type": "number" },
+        "videoCount": { "type": "number" },
+        "hasVideo": { "type": "boolean" },
+        "sharedPostId": { "type": "string", "maxLength": 128 },
+        "sharedPostTitle": { "type": "string", "maxLength": 140 },
+        "sharedPostAuthorName": { "type": "string", "maxLength": 60 },
+        "sharedPostAuthorUsername": { "type": "string", "maxLength": 24 },
+        "likeCount": { "type": "number" },
+        "commentCount": { "type": "number" },
+        "shareCount": { "type": "number" },
+        "createdAt": { "type": "object" },
+        "updatedAt": { "type": "object" }
+      },
+      "required": ["authorId", "authorUsername", "authorDisplayName", "title", "mediaCount", "imageCount", "videoCount", "hasVideo", "likeCount", "commentCount", "shareCount", "createdAt", "updatedAt"]
+    },
+    "CommunityPostMedia": {
+      "title": "CommunityPostMedia",
+      "description": "Individual compressed image, chunked short video, or HTTPS video link belonging to a community post.",
+      "type": "object",
+      "properties": {
+        "kind": { "type": "string", "enum": ["image", "video_chunk", "video_url"] },
+        "order": { "type": "number" },
+        "mime": { "type": "string", "maxLength": 32 },
+        "dataUrl": { "type": "string", "maxLength": 160000 },
+        "width": { "type": "number" },
+        "height": { "type": "number" },
+        "videoId": { "type": "string", "maxLength": 64 },
+        "chunkIndex": { "type": "number" },
+        "totalChunks": { "type": "number" },
+        "data": { "type": "string", "maxLength": 380000 },
+        "url": { "type": "string", "maxLength": 500 },
+        "provider": { "type": "string", "enum": ["youtube", "direct"] }
+      },
+      "required": ["kind", "order"]
+    },
+    "CommunityPostLike": {
+      "title": "CommunityPostLike",
+      "description": "Per-user like document keyed by user UID under a community post.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 60 },
+        "username": { "type": "string", "maxLength": 24 },
+        "createdAt": { "type": "object" }
+      },
+      "required": ["uid", "createdAt"]
+    },
+    "CommunityComment": {
+      "title": "CommunityComment",
+      "description": "Comment under a community post.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string", "maxLength": 128 },
+        "authorUsername": { "type": "string", "minLength": 3, "maxLength": 24 },
+        "authorDisplayName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "authorPhotoURL": { "type": "string", "maxLength": 50000 },
+        "authorCountry": { "type": "string", "maxLength": 8 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 800 },
+        "createdAt": { "type": "object" }
+      },
+      "required": ["authorId", "authorUsername", "authorDisplayName", "text", "createdAt"]
+    },
+    "FriendRequest": {
+      "title": "FriendRequest",
+      "description": "Friend request keyed by deterministic sorted pairId (uidA__uidB).",
+      "type": "object",
+      "properties": {
+        "pairId": { "type": "string", "maxLength": 260 },
+        "fromUid": { "type": "string", "maxLength": 128 },
+        "toUid": { "type": "string", "maxLength": 128 },
+        "fromUsername": { "type": "string", "maxLength": 24 },
+        "fromDisplayName": { "type": "string", "maxLength": 60 },
+        "fromPhotoURL": { "type": "string", "maxLength": 50000 },
+        "fromCountry": { "type": "string", "maxLength": 8 },
+        "toUsername": { "type": "string", "maxLength": 24 },
+        "toDisplayName": { "type": "string", "maxLength": 60 },
+        "toPhotoURL": { "type": "string", "maxLength": 50000 },
+        "toCountry": { "type": "string", "maxLength": 8 },
+        "status": { "type": "string", "enum": ["pending", "accepted"] },
+        "createdAt": { "type": "object" },
+        "updatedAt": { "type": "object" }
+      },
+      "required": ["pairId", "fromUid", "toUid", "fromUsername", "fromDisplayName", "toUsername", "toDisplayName", "status", "createdAt", "updatedAt"]
+    },
+    "Friendship": {
+      "title": "Friendship",
+      "description": "Confirmed bidirectional friendship keyed by sorted pairId (uidA__uidB).",
+      "type": "object",
+      "properties": {
+        "pairId": { "type": "string", "maxLength": 260 },
+        "userA": { "type": "string", "maxLength": 128 },
+        "userB": { "type": "string", "maxLength": 128 },
+        "users": { "type": "array" },
+        "userAName": { "type": "string", "maxLength": 60 },
+        "userAUsername": { "type": "string", "maxLength": 24 },
+        "userAPhotoURL": { "type": "string", "maxLength": 50000 },
+        "userACountry": { "type": "string", "maxLength": 8 },
+        "userBName": { "type": "string", "maxLength": 60 },
+        "userBUsername": { "type": "string", "maxLength": 24 },
+        "userBPhotoURL": { "type": "string", "maxLength": 50000 },
+        "userBCountry": { "type": "string", "maxLength": 8 },
+        "createdAt": { "type": "object" }
+      },
+      "required": ["pairId", "userA", "userB", "users", "userAName", "userAUsername", "userBName", "userBUsername", "createdAt"]
+    },
+    "DirectChat": {
+      "title": "DirectChat",
+      "description": "Private 1-to-1 Messenger thread metadata strictly between confirmed friends.",
+      "type": "object",
+      "properties": {
+        "pairId": { "type": "string", "maxLength": 260 },
+        "userA": { "type": "string", "maxLength": 128 },
+        "userB": { "type": "string", "maxLength": 128 },
+        "users": { "type": "array" },
+        "lastMessageText": { "type": "string", "maxLength": 200 },
+        "lastMessageSenderId": { "type": "string", "maxLength": 128 },
+        "lastMessageAt": { "type": "object" },
+        "lastReadA": { "type": "number" },
+        "lastReadB": { "type": "number" }
+      },
+      "required": ["pairId", "userA", "userB", "users", "lastMessageText", "lastMessageSenderId", "lastMessageAt"]
+    },
+    "DirectMessage": {
+      "title": "DirectMessage",
+      "description": "Single private chat message strictly between confirmed friends.",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string", "maxLength": 128 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "createdAt": { "type": "object" }
+      },
+      "required": ["senderId", "text", "createdAt"]
+    },
+    "CommunityNotification": {
+      "title": "CommunityNotification",
+      "description": "Private recipient-scoped notification for likes, comments, shares, and friend requests.",
+      "type": "object",
+      "properties": {
+        "kind": { "type": "string", "enum": ["like", "comment", "share", "friend_request", "friend_accepted"] },
+        "actorId": { "type": "string", "maxLength": 128 },
+        "actorUsername": { "type": "string", "maxLength": 24 },
+        "actorDisplayName": { "type": "string", "maxLength": 60 },
+        "actorPhotoURL": { "type": "string", "maxLength": 50000 },
+        "actorCountry": { "type": "string", "maxLength": 8 },
+        "postId": { "type": "string", "maxLength": 128 },
+        "postTitle": { "type": "string", "maxLength": 140 },
+        "preview": { "type": "string", "maxLength": 160 },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "object" }
+      },
+      "required": ["kind", "actorId", "actorUsername", "actorDisplayName", "read", "createdAt"]
     }
   },
   "firestore": {
@@ -310,6 +475,42 @@
     "/matchmaking/{entryId}": {
       "schema": { "$ref": "MatchmakingEntry" },
       "description": "Online matchmaking queue tickets."
+    },
+    "/users/{userId}/notifications/{notifId}": {
+      "schema": { "$ref": "CommunityNotification" },
+      "description": "Private user notifications for likes, comments, shares, and friend requests."
+    },
+    "/communityPosts/{postId}": {
+      "schema": { "$ref": "CommunityPost" },
+      "description": "Public ChessHard community posts."
+    },
+    "/communityPosts/{postId}/media/{mediaId}": {
+      "schema": { "$ref": "CommunityPostMedia" },
+      "description": "Compressed images, chunked short videos, and HTTPS video links for a post."
+    },
+    "/communityPosts/{postId}/likes/{userId}": {
+      "schema": { "$ref": "CommunityPostLike" },
+      "description": "Per-user likes on a community post."
+    },
+    "/communityPosts/{postId}/comments/{commentId}": {
+      "schema": { "$ref": "CommunityComment" },
+      "description": "Comments on a community post."
+    },
+    "/friendRequests/{pairId}": {
+      "schema": { "$ref": "FriendRequest" },
+      "description": "Friend requests keyed by deterministic sorted pairId."
+    },
+    "/friendships/{pairId}": {
+      "schema": { "$ref": "Friendship" },
+      "description": "Confirmed friendships keyed by deterministic sorted pairId."
+    },
+    "/directChats/{pairId}": {
+      "schema": { "$ref": "DirectChat" },
+      "description": "Private friends-only Messenger threads."
+    },
+    "/directChats/{pairId}/messages/{messageId}": {
+      "schema": { "$ref": "DirectMessage" },
+      "description": "Messages inside a friends-only Messenger thread."
     }
   }
 }

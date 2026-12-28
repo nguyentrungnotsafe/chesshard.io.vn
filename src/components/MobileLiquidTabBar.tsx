@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { History, Home, Play, Trophy, User } from 'lucide-react';
+import { History, Home, Play, Trophy, User, Users } from 'lucide-react';
 
 export interface MobileTabLabels {
   home: string;
   play: string;
+  community: string;
   rank: string;
   history: string;
   profile: string;
@@ -13,37 +14,42 @@ export interface MobileTabLabels {
 export function resolveMobileTabIndex(pathname: string): number {
   if (pathname === '/') return 0;
   if (pathname.startsWith('/play') || pathname.startsWith('/coach-trung')) return 1;
-  if (pathname.startsWith('/leaderboard')) return 2;
-  if (pathname.startsWith('/history') || pathname.startsWith('/analysis')) return 3;
+  if (pathname.startsWith('/community')) return 2;
+  if (pathname.startsWith('/leaderboard')) return 3;
+  if (pathname.startsWith('/history') || pathname.startsWith('/analysis')) return 4;
   if (
     pathname.startsWith('/profile') ||
     pathname.startsWith('/settings') ||
     pathname.startsWith('/login')
   ) {
-    return 4;
+    return 5;
   }
   return -1;
 }
 
 interface MobileLiquidTabBarProps {
   labels: MobileTabLabels;
+  communityBadge?: number;
 }
 
-export const MobileLiquidTabBar: React.FC<MobileLiquidTabBarProps> = ({ labels }) => {
+export const MobileLiquidTabBar: React.FC<MobileLiquidTabBarProps> = ({
+  labels,
+  communityBadge = 0,
+}) => {
   const location = useLocation();
   const navigate = useNavigate();
   const trackRef = useRef<HTMLDivElement | null>(null);
 
-  // Keep ChessHard's exact original 5 mobile navigation items and order
   const items = useMemo(
     () => [
-      { to: '/', label: labels.home, icon: Home, fillable: true },
-      { to: '/play', label: labels.play, icon: Play, fillable: true },
-      { to: '/leaderboard', label: labels.rank, icon: Trophy, fillable: true },
-      { to: '/history', label: labels.history, icon: History, fillable: false },
-      { to: '/profile', label: labels.profile, icon: User, fillable: true },
+      { to: '/', label: labels.home, icon: Home, fillable: true, badge: 0 },
+      { to: '/play', label: labels.play, icon: Play, fillable: true, badge: 0 },
+      { to: '/community', label: labels.community, icon: Users, fillable: false, badge: communityBadge },
+      { to: '/leaderboard', label: labels.rank, icon: Trophy, fillable: true, badge: 0 },
+      { to: '/history', label: labels.history, icon: History, fillable: false, badge: 0 },
+      { to: '/profile', label: labels.profile, icon: User, fillable: true, badge: 0 },
     ],
-    [labels.history, labels.home, labels.play, labels.profile, labels.rank],
+    [communityBadge, labels.community, labels.history, labels.home, labels.play, labels.profile, labels.rank],
   );
 
   const routeIndex = resolveMobileTabIndex(location.pathname);
@@ -152,7 +158,7 @@ export const MobileLiquidTabBar: React.FC<MobileLiquidTabBarProps> = ({ labels }
 
   return (
     <nav
-      className="lg:hidden fixed inset-x-3 sm:inset-x-6 ch-bottom-float z-40 mx-auto max-w-[432px] pointer-events-none"
+      className="lg:hidden fixed inset-x-2 sm:inset-x-6 ch-bottom-float z-40 mx-auto max-w-[468px] pointer-events-none"
       aria-label="Điều hướng di động"
     >
       <div
@@ -164,11 +170,11 @@ export const MobileLiquidTabBar: React.FC<MobileLiquidTabBarProps> = ({ labels }
         onLostPointerCapture={() => setDragState(null)}
         className="pointer-events-auto relative h-[62px] p-[4px] rounded-full ch-liquid-tabbar select-none touch-none"
       >
-        <div className="relative h-full w-full grid grid-cols-5 items-center overflow-hidden rounded-full">
+        <div className="relative h-full w-full grid grid-cols-6 items-center overflow-hidden rounded-full">
           {/* Single clean sliding glass pill confined cleanly inside the capsule */}
           <span
             aria-hidden="true"
-            className={`pointer-events-none absolute inset-y-0 left-0 w-1/5 rounded-full ch-liquid-pill ${
+            className={`pointer-events-none absolute inset-y-0 left-0 w-1/6 rounded-full ch-liquid-pill ${
               isDragging ? 'ch-liquid-pill-dragging' : 'ch-liquid-pill-resting'
             } ${pillVisible ? 'opacity-100' : 'opacity-0'}`}
             style={{
@@ -199,18 +205,25 @@ export const MobileLiquidTabBar: React.FC<MobileLiquidTabBarProps> = ({ labels }
                     navigate(item.to);
                   }
                 }}
-                className={`ch-liquid-tab-btn relative z-10 h-full w-full flex flex-col items-center justify-center gap-[3px] rounded-full text-[10px] leading-none tracking-[0.01em] transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/45 ${
+                className={`ch-liquid-tab-btn relative z-10 h-full w-full flex flex-col items-center justify-center gap-[3px] rounded-full text-[9px] sm:text-[9.5px] leading-none tracking-[0.01em] transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/45 ${
                   isActive ? 'text-white font-semibold' : 'text-white/75 font-medium'
                 }`}
               >
-                <Icon
-                  className={`w-[20px] h-[20px] transition-transform duration-200 ${
-                    isActive ? 'text-[#4092FF] scale-[1.04]' : 'scale-100'
-                  }`}
-                  strokeWidth={isActive ? 2.2 : 1.85}
-                  fill={isActive && item.fillable ? 'currentColor' : 'none'}
-                />
-                <span className="truncate max-w-[60px]">{item.label}</span>
+                <span className="relative">
+                  <Icon
+                    className={`w-[19px] h-[19px] transition-transform duration-200 ${
+                      isActive ? 'text-[#4092FF] scale-[1.04]' : 'scale-100'
+                    }`}
+                    strokeWidth={isActive ? 2.2 : 1.85}
+                    fill={isActive && item.fillable ? 'currentColor' : 'none'}
+                  />
+                  {item.badge > 0 && (
+                    <span className="absolute -top-1.5 -right-2 min-w-[14px] h-[14px] px-0.5 rounded-full bg-red-500 text-white text-[8.5px] font-bold flex items-center justify-center leading-none tabular-nums ring-1 ring-[#0A0E16]">
+                      {item.badge > 9 ? '9+' : item.badge}
+                    </span>
+                  )}
+                </span>
+                <span className="truncate max-w-[54px]">{item.label}</span>
               </button>
             );
           })}

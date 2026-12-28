@@ -6,6 +6,7 @@ import { AppProvider } from './context/AppContext';
 import { AnalysisPage } from './pages/AnalysisPage';
 import { AuthPage } from './pages/AuthPage';
 import { CoachTrungPage } from './pages/CoachTrungPage';
+import { CommunityPage } from './pages/CommunityPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { HistoryPage } from './pages/HistoryPage';
 import { LeaderboardPage } from './pages/LeaderboardPage';
@@ -32,6 +33,7 @@ export default function App() {
               <Route path="/play/online" element={<PlayOnlinePage />} />
               <Route path="/play/local" element={<PlayLocalPage />} />
               <Route path="/coach-trung" element={<CoachTrungPage />} />
+              <Route path="/community" element={<CommunityPage />} />
               <Route path="/leaderboard" element={<LeaderboardPage />} />
               <Route path="/history" element={<HistoryPage />} />
               <Route path="/analysis" element={<AnalysisPage />} />

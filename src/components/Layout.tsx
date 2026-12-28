@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   BarChart3,
@@ -12,9 +12,14 @@ import {
   Swords,
   Trophy,
   User,
+  Users,
   WifiOff,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import {
+  subscribeToIncomingFriendRequests,
+  subscribeToNotifications,
+} from '../services/community';
 import { getCountryFlag, getCountryLabel, resolveAvatarUrl } from '../utils/country';
 import { t } from '../utils/i18n';
 import { ChessHardLogo } from './ChessHardLogo';
@@ -26,6 +31,29 @@ export const Layout: React.FC = () => {
   const labels = t(settings.language);
   const navigate = useNavigate();
   const location = useLocation();
+  const [unreadNotifs, setUnreadNotifs] = useState(0);
+  const [pendingReqs, setPendingReqs] = useState(0);
+
+  useEffect(() => {
+    if (!firebaseUser) {
+      setUnreadNotifs(0);
+      setPendingReqs(0);
+      return;
+    }
+    const uid = firebaseUser.uid;
+    const unsubN = subscribeToNotifications(uid, (items) => {
+      setUnreadNotifs(items.filter((n) => !n.read).length);
+    });
+    const unsubR = subscribeToIncomingFriendRequests(uid, (reqs) => {
+      setPendingReqs(reqs.length);
+    });
+    return () => {
+      unsubN();
+      unsubR();
+    };
+  }, [firebaseUser]);
+
+  const communityBadge = unreadNotifs + pendingReqs;
 
   const primaryNav = [
     { to: '/', label: labels.home, icon: Home, end: true },
@@ -36,6 +64,7 @@ export const Layout: React.FC = () => {
   ];
 
   const clubNav = [
+    { to: '/community', label: labels.community, icon: Users, badge: communityBadge },
     { to: '/leaderboard', label: labels.leaderboard, icon: Trophy },
     { to: '/history', label: labels.history, icon: History },
     { to: '/analysis', label: labels.analysis, icon: BarChart3 },
@@ -51,7 +80,13 @@ export const Layout: React.FC = () => {
     navigate('/login');
   };
 
-  const renderNavItem = (item: { to: string; label: string; icon: React.ComponentType<{ className?: string }>; end?: boolean }) => {
+  const renderNavItem = (item: {
+    to: string;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+    end?: boolean;
+    badge?: number;
+  }) => {
     const Icon = item.icon;
     return (
       <NavLink
@@ -75,7 +110,12 @@ export const Layout: React.FC = () => {
               aria-hidden="true"
             />
             <Icon className={`w-[15px] h-[15px] shrink-0 transition-colors ${isActive ? 'text-[#4092FF]' : 'text-[#636D7D] group-hover:text-[#A3ACB9]'}`} />
-            <span className="truncate">{item.label}</span>
+            <span className="truncate flex-1">{item.label}</span>
+            {item.badge && item.badge > 0 ? (
+              <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center tabular-nums shrink-0">
+                {item.badge > 99 ? '99+' : item.badge}
+              </span>
+            ) : null}
           </>
         )}
       </NavLink>
@@ -223,10 +263,12 @@ export const Layout: React.FC = () => {
         labels={{
           home: labels.navShortHome,
           play: labels.navShortPlay,
+          community: labels.navShortCommunity,
           rank: labels.navShortRank,
           history: labels.navShortHistory,
           profile: labels.navShortProfile,
         }}
+        communityBadge={communityBadge}
       />
 
       {/* Subtle Toast */}
