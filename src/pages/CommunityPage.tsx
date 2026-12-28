@@ -6,7 +6,7 @@ import {
   FileText,
   Loader2,
   MessageSquare,
-  UserPlus,
+  MessagesSquare,
   Users,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
@@ -27,8 +27,7 @@ import {
   subscribeToUserCommunityPosts,
 } from '../services/community';
 import { getCountryFlag } from '../utils/country';
-import { FriendsPanel } from '../components/community/FriendsPanel';
-import { MessengerPanel } from '../components/community/MessengerPanel';
+import { FriendsMessagesHub, type SocialSubTab } from '../components/community/FriendsMessagesHub';
 import { NotificationsPanel } from '../components/community/NotificationsPanel';
 import { PostCard } from '../components/community/PostCard';
 import { PostComposer } from '../components/community/PostComposer';
@@ -38,6 +37,7 @@ type CommunityTab =
   | 'discover'
   | 'friends_feed'
   | 'my_posts'
+  | 'social'
   | 'find_friends'
   | 'messages'
   | 'notifications';
@@ -46,22 +46,31 @@ const VALID_TABS: CommunityTab[] = [
   'discover',
   'friends_feed',
   'my_posts',
+  'social',
   'find_friends',
   'messages',
   'notifications',
 ];
+
+function normalizeCommunityTab(raw: string | null): { tab: CommunityTab; sub: SocialSubTab } {
+  if (raw === 'find_friends') return { tab: 'social', sub: 'friends' };
+  if (raw === 'messages') return { tab: 'social', sub: 'messages' };
+  if (raw && VALID_TABS.includes(raw as CommunityTab)) {
+    return { tab: raw as CommunityTab, sub: 'messages' };
+  }
+  return { tab: 'discover', sub: 'messages' };
+}
 
 export const CommunityPage: React.FC = () => {
   const { firebaseUser, profile, showToast } = useApp();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const initialTab = (searchParams.get('tab') as CommunityTab | null) ?? 'discover';
+  const initialState = normalizeCommunityTab(searchParams.get('tab'));
   const highlightedPostId = searchParams.get('post');
 
-  const [tab, setTab] = useState<CommunityTab>(
-    VALID_TABS.includes(initialTab) ? initialTab : 'discover',
-  );
+  const [tab, setTab] = useState<CommunityTab>(initialState.tab);
+  const [socialSubTab, setSocialSubTab] = useState<SocialSubTab>(initialState.sub);
   const [posts, setPosts] = useState<CommunityPost[]>([]);
   const [postsLoading, setPostsLoading] = useState(true);
   const [myPosts, setMyPosts] = useState<CommunityPost[]>([]);
@@ -165,11 +174,46 @@ export const CommunityPage: React.FC = () => {
     }).length;
   }, [threads, firebaseUser]);
 
-  const switchTab = (next: CommunityTab) => {
-    setTab(next);
+  const socialBadgeCount = unreadChatCount + incomingRequests.length;
+
+  const switchTab = (next: CommunityTab, sub?: SocialSubTab) => {
+    const resolvedTab = next === 'find_friends' || next === 'messages' ? 'social' : next;
+    const resolvedSub =
+      sub ?? (next === 'find_friends' ? 'friends' : next === 'messages' ? 'messages' : undefined);
+    setTab(resolvedTab);
+    if (resolvedSub) setSocialSubTab(resolvedSub);
     const nextParams = new URLSearchParams(searchParams);
-    nextParams.set('tab', next);
-    if (next !== 'discover') nextParams.delete('post');
+    nextParams.set(
+      'tab',
+      resolvedTab === 'social' && resolvedSub === 'friends' ? 'find_friends' : resolvedTab,
+    );
+    if (resolvedTab !== 'discover') nextParams.delete('post');
+    setSearchParams(nextParams, { replace: true });
+  };
+
+  const handleToggleSocial = () => {
+    if (tab === 'social') {
+      switchTab('discover');
+      return;
+    }
+    const defaultSub: SocialSubTab =
+      unreadChatCount > 0 ? 'messages' : incomingRequests.length > 0 || friends.length === 0 ? 'friends' : 'messages';
+    switchTab('social', defaultSub);
+  };
+
+  const handleToggleNotifications = () => {
+    if (tab === 'notifications') {
+      switchTab('discover');
+      return;
+    }
+    switchTab('notifications');
+  };
+
+  const handleChangeSocialSubTab = (sub: SocialSubTab) => {
+    setSocialSubTab(sub);
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.set('tab', sub === 'friends' ? 'find_friends' : 'messages');
+    nextParams.delete('post');
     setSearchParams(nextParams, { replace: true });
   };
 
@@ -180,7 +224,7 @@ export const CommunityPage: React.FC = () => {
 
   const handleStartChat = (friendUid: string) => {
     setSelectedChatFriendUid(friendUid);
-    switchTab('messages');
+    switchTab('social', 'messages');
   };
 
   const handleRequireLogin = () => {
@@ -188,54 +232,79 @@ export const CommunityPage: React.FC = () => {
     navigate('/login');
   };
 
-  const tabs: Array<{
+  const feedTabs: Array<{
     id: CommunityTab;
     label: string;
     icon: React.ComponentType<{ className?: string }>;
-    badge?: number;
   }> = [
     { id: 'discover', label: 'Đề xuất', icon: Compass },
     { id: 'friends_feed', label: 'Bài bạn bè', icon: Users },
     { id: 'my_posts', label: 'Bài của mình', icon: FileText },
-    { id: 'find_friends', label: 'Kết bạn', icon: UserPlus, badge: incomingRequests.length },
-    { id: 'messages', label: 'Nhắn tin', icon: MessageSquare, badge: unreadChatCount },
-    { id: 'notifications', label: 'Thông báo', icon: Bell, badge: unreadNotifCount },
   ];
 
   const isFeedTab = tab === 'discover' || tab === 'friends_feed' || tab === 'my_posts';
   const activeFeedLoading = tab === 'my_posts' ? myPostsLoading : postsLoading;
 
   return (
-    <div className="max-w-[1140px] mx-auto space-y-4 sm:space-y-6 pb-2">
-      {/* Refined Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-        <div>
-          <p className="text-[11px] uppercase tracking-[0.22em] text-[#CBB47E]">Câu lạc bộ ChessHard</p>
-          <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[#F4F2EE] leading-tight mt-0.5">
+    <div className="max-w-[1140px] mx-auto space-y-4 sm:space-y-5 pb-2">
+      {/* Compact Top Bar: Icon-only Friends & Chat (left) | Title (center) | Icon-only Notifications (right) */}
+      <header className="flex items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={handleToggleSocial}
+          aria-label="Bạn bè & Nhắn tin"
+          aria-pressed={tab === 'social'}
+          title="Bạn bè & Nhắn tin"
+          className={`relative w-11 h-11 rounded-2xl border flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
+            tab === 'social'
+              ? 'bg-[#1D72F3]/20 border-[#4092FF]/55 text-[#6BB0FF]'
+              : 'bg-[#0D1320]/90 border-white/[0.09] text-[#E5E7EB] hover:bg-white/[0.06] hover:border-white/[0.16]'
+          }`}
+        >
+          <MessagesSquare className="w-5 h-5" />
+          {socialBadgeCount > 0 && (
+            <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-semibold flex items-center justify-center tabular-nums ring-2 ring-[#06080D]">
+              {socialBadgeCount > 99 ? '99+' : socialBadgeCount}
+            </span>
+          )}
+        </button>
+
+        <div className="text-center min-w-0 flex-1">
+          <p className="text-[10.5px] uppercase tracking-[0.2em] text-[#CBB47E] truncate">
+            Câu lạc bộ ChessHard
+          </p>
+          <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[#F4F2EE] leading-tight truncate">
             Cộng đồng kỳ thủ
           </h1>
-          <p className="text-xs sm:text-sm text-[#8B95A6] mt-1">
-            Nơi giao lưu ván cờ, chia sẻ khoảnh khắc và rủ bạn bè cùng so tài.
-          </p>
         </div>
-        {!firebaseUser && (
-          <div className="flex items-center gap-2 shrink-0">
-            <Link
-              to="/login"
-              className="ch-btn-primary rounded-xl px-4 py-2.5 text-xs font-semibold min-h-[38px] inline-flex items-center"
-            >
-              Đăng nhập để tham gia
-            </Link>
-          </div>
-        )}
-      </div>
 
-      {/* Classy Underline Navigation Bar */}
+        <button
+          type="button"
+          onClick={handleToggleNotifications}
+          aria-label="Thông báo"
+          aria-pressed={tab === 'notifications'}
+          title="Thông báo"
+          className={`relative w-11 h-11 rounded-2xl border flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
+            tab === 'notifications'
+              ? 'bg-[#1D72F3]/20 border-[#4092FF]/55 text-[#6BB0FF]'
+              : 'bg-[#0D1320]/90 border-white/[0.09] text-[#E5E7EB] hover:bg-white/[0.06] hover:border-white/[0.16]'
+          }`}
+        >
+          <Bell className="w-5 h-5" />
+          {unreadNotifCount > 0 && (
+            <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-semibold flex items-center justify-center tabular-nums ring-2 ring-[#06080D]">
+              {unreadNotifCount > 99 ? '99+' : unreadNotifCount}
+            </span>
+          )}
+        </button>
+      </header>
+
+      {/* Clean 3-Tab Feed Bar */}
       <nav
         aria-label="Mục cộng đồng"
-        className="flex items-center gap-0.5 sm:gap-2 overflow-x-auto border-b border-white/[0.08] ch-scroll -mx-1 px-1"
+        className="grid grid-cols-3 sm:flex sm:items-center sm:gap-2 border-b border-white/[0.08]"
       >
-        {tabs.map((item) => {
+        {feedTabs.map((item) => {
           const Icon = item.icon;
           const active = tab === item.id;
           return (
@@ -243,19 +312,14 @@ export const CommunityPage: React.FC = () => {
               key={item.id}
               type="button"
               onClick={() => switchTab(item.id)}
-              className={`relative inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 min-h-[44px] py-2.5 text-xs sm:text-[13.5px] font-medium whitespace-nowrap transition-colors shrink-0 cursor-pointer border-b-2 -mb-px ${
+              className={`relative inline-flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 px-2 sm:px-4 min-h-[44px] py-2.5 text-xs sm:text-[13.5px] font-medium whitespace-nowrap transition-colors cursor-pointer border-b-2 -mb-px ${
                 active
                   ? 'border-[#4092FF] text-[#F4F2EE]'
                   : 'border-transparent text-[#8B95A6] hover:text-[#E5E7EB]'
               }`}
             >
-              <Icon className={`w-4 h-4 ${active ? 'text-[#6BB0FF]' : 'text-[#6E7A8D]'}`} />
+              <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-[#6BB0FF]' : 'text-[#6E7A8D]'}`} />
               <span>{item.label}</span>
-              {item.badge && item.badge > 0 ? (
-                <span className="ml-0.5 min-w-[18px] h-[18px] px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-semibold flex items-center justify-center tabular-nums">
-                  {item.badge > 99 ? '99+' : item.badge}
-                </span>
-              ) : null}
             </button>
           );
         })}
@@ -352,7 +416,7 @@ export const CommunityPage: React.FC = () => {
                 {tab === 'friends_feed' && (
                   <button
                     type="button"
-                    onClick={() => switchTab('find_friends')}
+                    onClick={() => switchTab('social', 'friends')}
                     className="ch-btn-primary rounded-xl px-4 py-2 text-xs font-semibold cursor-pointer"
                   >
                     Tìm kiếm & kết bạn
@@ -415,7 +479,7 @@ export const CommunityPage: React.FC = () => {
                     </button>
                     <button
                       type="button"
-                      onClick={() => switchTab('messages')}
+                      onClick={() => switchTab('social', 'messages')}
                       className="rounded-xl bg-[#1D72F3]/15 hover:bg-[#1D72F3]/25 border border-[#4092FF]/30 py-2 text-xs font-medium text-[#93C5FD] transition-colors cursor-pointer"
                     >
                       Nhắn tin
@@ -431,7 +495,7 @@ export const CommunityPage: React.FC = () => {
                     </h2>
                     <button
                       type="button"
-                      onClick={() => switchTab('find_friends')}
+                      onClick={() => switchTab('social', 'friends')}
                       className="text-xs text-[#6BB0FF] hover:text-[#93C5FD] cursor-pointer"
                     >
                       Xem tất cả
@@ -464,7 +528,7 @@ export const CommunityPage: React.FC = () => {
                     </h2>
                     <button
                       type="button"
-                      onClick={() => switchTab('messages')}
+                      onClick={() => switchTab('social', 'messages')}
                       className="text-xs text-[#6BB0FF] hover:text-[#93C5FD] cursor-pointer"
                     >
                       Nhắn tin
@@ -475,7 +539,7 @@ export const CommunityPage: React.FC = () => {
                       <p className="text-xs text-[#6E7A8D]">Kết bạn bằng @username để trò chuyện và mời đấu cờ.</p>
                       <button
                         type="button"
-                        onClick={() => switchTab('find_friends')}
+                        onClick={() => switchTab('social', 'friends')}
                         className="w-full rounded-xl bg-white/[0.05] hover:bg-white/[0.09] border border-white/[0.08] py-2 text-xs font-medium text-[#E5E7EB] cursor-pointer transition-colors"
                       >
                         Tìm bạn ngay
@@ -521,24 +585,20 @@ export const CommunityPage: React.FC = () => {
             Đăng nhập ngay
           </Link>
         </div>
-      ) : tab === 'find_friends' ? (
-        <FriendsPanel
+      ) : tab === 'social' ? (
+        <FriendsMessagesHub
+          myUid={firebaseUser.uid}
           currentProfile={profile}
+          activeSubTab={socialSubTab}
+          onChangeSubTab={handleChangeSocialSubTab}
           friends={friends}
           incomingRequests={incomingRequests}
           outgoingRequests={outgoingRequests}
-          onStartChat={handleStartChat}
-          showToast={showToast}
-        />
-      ) : tab === 'messages' ? (
-        <MessengerPanel
-          myUid={firebaseUser.uid}
-          currentProfile={profile}
-          friends={friends}
           threads={threads}
+          unreadChatCount={unreadChatCount}
           selectedFriendUid={selectedChatFriendUid}
           onSelectFriend={setSelectedChatFriendUid}
-          onGoToFindFriends={() => switchTab('find_friends')}
+          onStartChat={handleStartChat}
           showToast={showToast}
         />
       ) : (
