@@ -144,13 +144,13 @@ export const FriendsPanel: React.FC<FriendsPanelProps> = ({
               value={queryText}
               onChange={(e) => setQueryText(e.target.value)}
               placeholder="Ví dụ: @nguyentrung hoặc hoàng tuấn..."
-              className="w-full rounded-xl bg-[#080D17] border border-white/[0.08] focus:border-[#4092FF]/70 focus:outline-none pl-10 pr-4 py-2.5 text-sm text-[#F4F2EE] min-h-[44px] transition-colors"
+              className="w-full rounded-xl bg-[#080D17] border border-white/[0.08] focus:border-[#4092FF]/70 focus:outline-none pl-10 pr-3 py-2.5 text-[15px] sm:text-sm text-[#F4F2EE] min-h-[44px] transition-colors"
             />
           </div>
           <button
             type="submit"
             disabled={searching || !queryText.trim()}
-            className="ch-btn-primary rounded-xl px-5 py-2.5 text-xs sm:text-sm font-semibold whitespace-nowrap min-h-[44px] inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
+            className="ch-btn-primary rounded-xl px-4 sm:px-5 py-2.5 text-xs sm:text-sm font-semibold whitespace-nowrap min-h-[44px] inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 shrink-0"
           >
             {searching ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Tìm kiếm'}
           </button>
@@ -187,12 +187,12 @@ export const FriendsPanel: React.FC<FriendsPanelProps> = ({
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex items-center gap-2 shrink-0 flex-wrap">
                       {isFriend ? (
                         <button
                           type="button"
                           onClick={() => onStartChat(u.uid)}
-                          className="ch-btn-primary rounded-lg px-3.5 py-2 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                          className="ch-btn-primary rounded-lg px-3.5 min-h-[40px] py-2 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                         >
                           <MessageSquare className="w-3.5 h-3.5" />
                           Nhắn tin
@@ -203,7 +203,7 @@ export const FriendsPanel: React.FC<FriendsPanelProps> = ({
                             type="button"
                             disabled={busyKey === `acc_${inc.pairId}`}
                             onClick={() => handleAccept(inc)}
-                            className="ch-btn-primary rounded-lg px-3 py-2 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                            className="ch-btn-primary rounded-lg px-3 min-h-[40px] py-2 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
                           >
                             <Check className="w-3.5 h-3.5" />
                             Chấp nhận
@@ -212,7 +212,7 @@ export const FriendsPanel: React.FC<FriendsPanelProps> = ({
                             type="button"
                             disabled={busyKey === `del_${inc.pairId}`}
                             onClick={() => handleCancelOrDecline(inc.pairId, 'Đã từ chối lời mời.')}
-                            className="ch-btn-ghost rounded-lg px-3 py-2 text-xs font-medium cursor-pointer disabled:opacity-50"
+                            className="ch-btn-ghost rounded-lg px-3 min-h-[40px] py-2 text-xs font-medium cursor-pointer disabled:opacity-50"
                           >
                             Từ chối
                           </button>
@@ -222,7 +222,7 @@ export const FriendsPanel: React.FC<FriendsPanelProps> = ({
                           type="button"
                           disabled={busyKey === `del_${out.pairId}`}
                           onClick={() => handleCancelOrDecline(out.pairId, 'Đã hủy lời mời kết bạn.')}
-                          className="ch-btn-ghost rounded-lg px-3.5 py-2 text-xs font-medium inline-flex items-center gap-1.5 text-[#E4D1A1] cursor-pointer disabled:opacity-50"
+                          className="ch-btn-ghost rounded-lg px-3.5 min-h-[40px] py-2 text-xs font-medium inline-flex items-center gap-1.5 text-[#E4D1A1] cursor-pointer disabled:opacity-50"
                         >
                           <X className="w-3.5 h-3.5" />
                           Hủy lời mời
@@ -232,7 +232,7 @@ export const FriendsPanel: React.FC<FriendsPanelProps> = ({
                           type="button"
                           disabled={busyKey === `send_${u.uid}`}
                           onClick={() => handleSendRequest(u)}
-                          className="ch-btn-primary rounded-lg px-3.5 py-2 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                          className="ch-btn-primary rounded-lg px-3.5 min-h-[40px] py-2 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                         >
                           {busyKey === `send_${u.uid}` ? (
                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -281,12 +281,12 @@ export const FriendsPanel: React.FC<FriendsPanelProps> = ({
                     </p>
                   </div>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-2 shrink-0 flex-wrap">
                   <button
                     type="button"
                     disabled={busyKey === `acc_${req.pairId}`}
                     onClick={() => handleAccept(req)}
-                    className="ch-btn-primary rounded-lg px-3.5 py-2 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    className="ch-btn-primary rounded-lg px-3.5 min-h-[40px] py-2 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                   >
                     <Check className="w-3.5 h-3.5" />
                     Chấp nhận
@@ -295,7 +295,7 @@ export const FriendsPanel: React.FC<FriendsPanelProps> = ({
                     type="button"
                     disabled={busyKey === `del_${req.pairId}`}
                     onClick={() => handleCancelOrDecline(req.pairId, 'Đã từ chối lời mời.')}
-                    className="ch-btn-ghost rounded-lg px-3.5 py-2 text-xs font-medium cursor-pointer disabled:opacity-50"
+                    className="ch-btn-ghost rounded-lg px-3.5 min-h-[40px] py-2 text-xs font-medium cursor-pointer disabled:opacity-50"
                   >
                     Từ chối
                   </button>
@@ -340,7 +340,8 @@ export const FriendsPanel: React.FC<FriendsPanelProps> = ({
                     type="button"
                     onClick={() => onStartChat(f.uid)}
                     title="Nhắn tin"
-                    className="p-2 rounded-lg bg-[#1D72F3]/15 hover:bg-[#1D72F3]/30 text-[#6BB0FF] border border-[#4092FF]/30 cursor-pointer"
+                    aria-label={`Nhắn tin cho ${f.displayName}`}
+                    className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg bg-[#1D72F3]/15 hover:bg-[#1D72F3]/30 text-[#6BB0FF] border border-[#4092FF]/30 cursor-pointer"
                   >
                     <MessageSquare className="w-4 h-4" />
                   </button>
@@ -349,7 +350,7 @@ export const FriendsPanel: React.FC<FriendsPanelProps> = ({
                       type="button"
                       disabled={busyKey === `unf_${f.pairId}`}
                       onClick={() => handleUnfriend(f.pairId, f.displayName)}
-                      className="px-2 py-1.5 rounded-lg bg-red-600 text-white text-[11px] font-semibold cursor-pointer"
+                      className="px-2.5 min-h-[40px] rounded-lg bg-red-600 text-white text-[11px] font-semibold cursor-pointer"
                     >
                       Xóa
                     </button>
@@ -358,7 +359,8 @@ export const FriendsPanel: React.FC<FriendsPanelProps> = ({
                       type="button"
                       onClick={() => setConfirmUnfriendPair(f.pairId)}
                       title="Hủy kết bạn"
-                      className="p-2 rounded-lg text-[#64748B] hover:text-red-400 hover:bg-red-500/10 cursor-pointer"
+                      aria-label={`Hủy kết bạn với ${f.displayName}`}
+                      className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-[#64748B] hover:text-red-400 hover:bg-red-500/10 cursor-pointer"
                     >
                       <UserMinus className="w-4 h-4" />
                     </button>

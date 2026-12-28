@@ -206,7 +206,7 @@ export const CommunityPage: React.FC = () => {
   const activeFeedLoading = tab === 'my_posts' ? myPostsLoading : postsLoading;
 
   return (
-    <div className="max-w-6xl mx-auto space-y-6">
+    <div className="max-w-[1140px] mx-auto space-y-4 sm:space-y-6 pb-2">
       {/* Refined Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
@@ -233,7 +233,7 @@ export const CommunityPage: React.FC = () => {
       {/* Classy Underline Navigation Bar */}
       <nav
         aria-label="Mục cộng đồng"
-        className="flex items-center gap-1 sm:gap-2 overflow-x-auto border-b border-white/[0.08] ch-scroll -mx-1 px-1"
+        className="flex items-center gap-0.5 sm:gap-2 overflow-x-auto border-b border-white/[0.08] ch-scroll -mx-1 px-1"
       >
         {tabs.map((item) => {
           const Icon = item.icon;
@@ -243,7 +243,7 @@ export const CommunityPage: React.FC = () => {
               key={item.id}
               type="button"
               onClick={() => switchTab(item.id)}
-              className={`relative inline-flex items-center gap-2 px-3 sm:px-4 py-3 text-xs sm:text-[13.5px] font-medium whitespace-nowrap transition-colors shrink-0 cursor-pointer border-b-2 -mb-px ${
+              className={`relative inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 min-h-[44px] py-2.5 text-xs sm:text-[13.5px] font-medium whitespace-nowrap transition-colors shrink-0 cursor-pointer border-b-2 -mb-px ${
                 active
                   ? 'border-[#4092FF] text-[#F4F2EE]'
                   : 'border-transparent text-[#8B95A6] hover:text-[#E5E7EB]'
@@ -263,27 +263,27 @@ export const CommunityPage: React.FC = () => {
 
       {/* Main Content */}
       {isFeedTab ? (
-        <div className="grid grid-cols-1 lg:grid-cols-[1fr_308px] gap-6 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px] gap-4 sm:gap-6 items-start">
           {/* Feed column */}
           <div className="space-y-4 min-w-0">
             {/* Personal Post Stats Strip (My Posts tab) */}
             {tab === 'my_posts' && firebaseUser && (
-              <div className="grid grid-cols-3 gap-3">
-                <div className="rounded-2xl bg-[#0D1320]/90 border border-white/[0.07] px-4 py-3.5 text-center sm:text-left">
-                  <p className="text-[11px] text-[#8B95A6]">Bài đã đăng</p>
-                  <p className="text-xl sm:text-2xl font-semibold text-[#F4F2EE] tabular-nums mt-0.5">
+              <div className="grid grid-cols-3 gap-2 sm:gap-3">
+                <div className="rounded-2xl bg-[#0D1320]/90 border border-white/[0.07] px-3 sm:px-4 py-3 sm:py-3.5 text-center sm:text-left">
+                  <p className="text-[10.5px] sm:text-[11px] text-[#8B95A6]">Bài đã đăng</p>
+                  <p className="text-lg sm:text-2xl font-semibold text-[#F4F2EE] tabular-nums mt-0.5">
                     {myStats.count}
                   </p>
                 </div>
-                <div className="rounded-2xl bg-[#0D1320]/90 border border-white/[0.07] px-4 py-3.5 text-center sm:text-left">
-                  <p className="text-[11px] text-[#8B95A6]">Lượt thích nhận</p>
-                  <p className="text-xl sm:text-2xl font-semibold text-[#F4F2EE] tabular-nums mt-0.5">
+                <div className="rounded-2xl bg-[#0D1320]/90 border border-white/[0.07] px-3 sm:px-4 py-3 sm:py-3.5 text-center sm:text-left">
+                  <p className="text-[10.5px] sm:text-[11px] text-[#8B95A6]">Lượt thích nhận</p>
+                  <p className="text-lg sm:text-2xl font-semibold text-[#F4F2EE] tabular-nums mt-0.5">
                     {myStats.likes}
                   </p>
                 </div>
-                <div className="rounded-2xl bg-[#0D1320]/90 border border-white/[0.07] px-4 py-3.5 text-center sm:text-left">
-                  <p className="text-[11px] text-[#8B95A6]">Bình luận nhận</p>
-                  <p className="text-xl sm:text-2xl font-semibold text-[#F4F2EE] tabular-nums mt-0.5">
+                <div className="rounded-2xl bg-[#0D1320]/90 border border-white/[0.07] px-3 sm:px-4 py-3 sm:py-3.5 text-center sm:text-left">
+                  <p className="text-[10.5px] sm:text-[11px] text-[#8B95A6]">Bình luận nhận</p>
+                  <p className="text-lg sm:text-2xl font-semibold text-[#F4F2EE] tabular-nums mt-0.5">
                     {myStats.comments}
                   </p>
                 </div>
@@ -301,11 +301,11 @@ export const CommunityPage: React.FC = () => {
             ) : (
               <div className="rounded-2xl bg-[#0D1320]/90 border border-white/[0.07] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <p className="text-xs sm:text-sm text-[#94A3B8]">
-                  Đăng nhập để đăng bài với ảnh/video, thích, bình luận, kết bạn và rủ bạn bè chơi cờ.
+                  Đăng nhập để đăng bài với nhiều ảnh, thích, bình luận, kết bạn và rủ bạn bè chơi cờ.
                 </p>
                 <Link
                   to="/login"
-                  className="ch-btn-primary rounded-xl px-4 py-2 text-xs font-semibold whitespace-nowrap shrink-0 text-center"
+                  className="ch-btn-primary rounded-xl px-4 py-2.5 text-xs font-semibold whitespace-nowrap shrink-0 text-center min-h-[42px] inline-flex items-center justify-center"
                 >
                   Đăng nhập
                 </Link>
@@ -347,7 +347,7 @@ export const CommunityPage: React.FC = () => {
                     ? 'Hãy dùng khung soạn bài ở trên để chia sẻ ván cờ hay hoặc khoảnh khắc đáng nhớ.'
                     : tab === 'friends_feed'
                       ? 'Kết bạn thêm để cập nhật hoạt động của các kỳ thủ quen thuộc.'
-                      : 'Bạn có thể đính kèm tiêu đề, nhiều ảnh và video.'}
+                      : 'Bạn có thể đính kèm tiêu đề và nhiều ảnh.'}
                 </p>
                 {tab === 'friends_feed' && (
                   <button
@@ -506,7 +506,7 @@ export const CommunityPage: React.FC = () => {
             ) : (
               <div className="rounded-2xl bg-[#0D1320]/90 border border-white/[0.07] p-5 space-y-2 text-xs text-[#8B95A6] leading-relaxed">
                 <p className="font-semibold text-[#F4F2EE]">Tham gia cộng đồng ChessHard</p>
-                <p>Đăng nhập để chia sẻ ván cờ, ảnh/video, kết bạn bằng @username, nhắn tin riêng và mời bạn bè đấu cờ trực tuyến.</p>
+                <p>Đăng nhập để chia sẻ ván cờ, nhiều ảnh, kết bạn bằng @username, nhắn tin riêng và mời bạn bè đấu cờ trực tuyến.</p>
               </div>
             )}
           </aside>

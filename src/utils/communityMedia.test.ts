@@ -1,18 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  classifyVideoUrl,
   encodeChessInviteMessage,
-  formatFileSizeLabel,
   formatRelativeTimeVi,
   makeFriendPairId,
   matchesUserSearch,
   MAX_POST_IMAGES,
-  MAX_STORAGE_VIDEO_BYTES,
   parseChessInviteMessage,
-  parseYouTubeId,
-  splitBase64IntoChunks,
-  validateLargeVideoFile,
+  resolveImageMime,
 } from './communityMedia.ts';
 
 test('makeFriendPairId produces deterministic sorted pair IDs and rejects self-pairing', () => {
@@ -22,30 +17,14 @@ test('makeFriendPairId produces deterministic sorted pair IDs and rejects self-p
   assert.throws(() => makeFriendPairId('', 'userB'));
 });
 
-test('parseYouTubeId and classifyVideoUrl safely validate HTTPS video links', () => {
-  assert.equal(parseYouTubeId('https://www.youtube.com/watch?v=dQw4w9WgXcQ'), 'dQw4w9WgXcQ');
-  assert.equal(parseYouTubeId('https://youtu.be/dQw4w9WgXcQ?t=42'), 'dQw4w9WgXcQ');
-  assert.equal(parseYouTubeId('https://youtube.com/shorts/dQw4w9WgXcQ'), 'dQw4w9WgXcQ');
-  assert.equal(parseYouTubeId('https://youtube.com/watch?v=bad'), null);
-
-  const yt = classifyVideoUrl('https://youtu.be/dQw4w9WgXcQ');
-  assert.equal(yt?.provider, 'youtube');
-  assert.equal(yt?.embedUrl, 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ');
-
-  const direct = classifyVideoUrl('https://cdn.example.com/clip.mp4');
-  assert.equal(direct?.provider, 'direct');
-
-  // Block insecure schemes
-  assert.equal(classifyVideoUrl('http://cdn.example.com/clip.mp4'), null);
-  assert.equal(classifyVideoUrl('javascript:alert(1)'), null);
-  assert.equal(classifyVideoUrl('data:text/html,<script>alert(1)</script>'), null);
-});
-
-test('splitBase64IntoChunks splits payload cleanly without losing bytes', () => {
-  const payload = 'abcdefghij';
-  const chunks = splitBase64IntoChunks(payload, 4);
-  assert.deepEqual(chunks, ['abcd', 'efgh', 'ij']);
-  assert.equal(chunks.join(''), payload);
+test('resolveImageMime supports standard MIME and filename fallback while blocking unsafe types', () => {
+  assert.equal(resolveImageMime({ type: 'image/jpeg', name: 'a.bin' }), 'image/jpeg');
+  assert.equal(resolveImageMime({ type: 'image/webp', name: 'a.webp' }), 'image/webp');
+  assert.equal(resolveImageMime({ type: '', name: 'photo.JPG' }), 'image/jpeg');
+  assert.equal(resolveImageMime({ type: '', name: 'board.png' }), 'image/png');
+  assert.equal(resolveImageMime({ type: 'image/svg+xml', name: 'bad.svg' }), '');
+  assert.equal(resolveImageMime({ type: 'image/heic', name: 'iphone.heic' }), '');
+  assert.ok(MAX_POST_IMAGES >= 500);
 });
 
 test('formatRelativeTimeVi and matchesUserSearch format and filter accurately', () => {
@@ -82,18 +61,5 @@ test('encodeChessInviteMessage and parseChessInviteMessage round-trip safely and
   );
 });
 
-test('image ceiling supports multi-photo posts and video validator allows up to 1 GB', () => {
-  assert.ok(MAX_POST_IMAGES >= 500);
-  assert.equal(MAX_STORAGE_VIDEO_BYTES, 1024 * 1024 * 1024);
-
-  assert.equal(validateLargeVideoFile({ type: 'video/mp4', size: 1024 * 1024 * 1024 }).ok, true);
-  assert.equal(validateLargeVideoFile({ type: 'video/webm', size: 500 * 1024 * 1024 }).ok, true);
-  assert.equal(validateLargeVideoFile({ type: 'video/mp4', size: 1024 * 1024 * 1024 + 1 }).ok, false);
-  assert.equal(validateLargeVideoFile({ type: 'text/html', size: 1024 }).ok, false);
-
-  assert.equal(formatFileSizeLabel(512), '1 KB');
-  assert.equal(formatFileSizeLabel(2.5 * 1024 * 1024), '2.5 MB');
-  assert.equal(formatFileSizeLabel(1024 * 1024 * 1024), '1.00 GB');
-});
 
 

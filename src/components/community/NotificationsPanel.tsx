@@ -101,7 +101,7 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
 
   return (
     <div className="rounded-2xl bg-[#0D1320]/90 border border-white/[0.07] p-4 sm:p-6 space-y-4">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-base sm:text-lg font-semibold text-[#F4F2EE] flex items-center gap-2">
           <Bell className="w-4 h-4 text-[#6BB0FF]" />
           Thông báo ({unreadIds.length} chưa đọc)
@@ -110,7 +110,7 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
           <button
             type="button"
             onClick={handleMarkAll}
-            className="text-xs font-medium text-[#6BB0FF] hover:text-[#93C5FD] inline-flex items-center gap-1 cursor-pointer"
+            className="text-xs font-medium text-[#6BB0FF] hover:text-[#93C5FD] inline-flex items-center gap-1 min-h-[40px] px-2 rounded-lg cursor-pointer"
           >
             <CheckCheck className="w-4 h-4" />
             Đọc tất cả
@@ -168,14 +168,14 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
 
                   {matchingReq && (
                     <div
-                      className="flex items-center gap-2 pt-1"
+                      className="flex flex-wrap items-center gap-2 pt-1"
                       onClick={(e) => e.stopPropagation()}
                     >
                       <button
                         type="button"
                         disabled={busyId === n.id}
                         onClick={() => handleAcceptFromNotif(n, matchingReq)}
-                        className="ch-btn-primary rounded-lg px-3 py-1.5 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                        className="ch-btn-primary rounded-lg px-3.5 min-h-[40px] py-1.5 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                       >
                         <Check className="w-3.5 h-3.5" />
                         Chấp nhận
@@ -184,7 +184,7 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
                         type="button"
                         disabled={busyId === n.id}
                         onClick={() => handleDeclineFromNotif(n, matchingReq)}
-                        className="ch-btn-ghost rounded-lg px-3 py-1.5 text-xs font-medium cursor-pointer disabled:opacity-50"
+                        className="ch-btn-ghost rounded-lg px-3.5 min-h-[40px] py-1.5 text-xs font-medium cursor-pointer disabled:opacity-50"
                       >
                         Từ chối
                       </button>

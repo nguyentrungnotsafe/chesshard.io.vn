@@ -209,10 +209,10 @@ export const MessengerPanel: React.FC<MessengerPanelProps> = ({
   }
 
   return (
-    <div className="rounded-2xl bg-[#0D1320]/90 border border-white/[0.07] overflow-hidden grid grid-cols-1 md:grid-cols-[290px_1fr] min-h-[520px] max-h-[76vh]">
+    <div className="rounded-2xl bg-[#0D1320]/90 border border-white/[0.07] overflow-hidden grid grid-cols-1 md:grid-cols-[290px_minmax(0,1fr)] h-[calc(100dvh-230px)] min-h-[420px] max-h-[720px] md:h-[620px]">
       {/* Friend Conversations List */}
       <div
-        className={`border-b md:border-b-0 md:border-r border-white/[0.07] flex flex-col bg-[#090E18]/90 ${
+        className={`border-b md:border-b-0 md:border-r border-white/[0.07] flex flex-col min-h-0 bg-[#090E18]/90 ${
           activeFriend ? 'hidden md:flex' : 'flex'
         }`}
       >
@@ -279,7 +279,7 @@ export const MessengerPanel: React.FC<MessengerPanelProps> = ({
       </div>
 
       {/* Active Chat Pane */}
-      <div className={`flex flex-col min-h-[440px] ${!activeFriend ? 'hidden md:flex' : 'flex'}`}>
+      <div className={`flex flex-col min-h-0 min-w-0 ${!activeFriend ? 'hidden md:flex' : 'flex'}`}>
         {!activeFriend ? (
           <div className="flex-1 flex flex-col items-center justify-center p-8 text-center space-y-2.5 text-[#6E7A8D]">
             <div className="w-12 h-12 rounded-2xl bg-white/[0.04] border border-white/[0.06] flex items-center justify-center mb-1">
@@ -293,21 +293,21 @@ export const MessengerPanel: React.FC<MessengerPanelProps> = ({
         ) : (
           <>
             {/* Chat header */}
-            <div className="px-4 py-3 border-b border-white/[0.07] flex items-center justify-between gap-3 bg-[#0A101B]">
-              <div className="flex items-center gap-3 min-w-0">
+            <div className="px-3 sm:px-4 py-2.5 sm:py-3 border-b border-white/[0.07] flex items-center justify-between gap-2 sm:gap-3 bg-[#0A101B]">
+              <div className="flex items-center gap-2 sm:gap-3 min-w-0">
                 <button
                   type="button"
                   onClick={() => onSelectFriend(null)}
                   aria-label="Quay lại danh sách"
-                  className="md:hidden p-1.5 rounded-lg text-[#94A3B8] hover:text-white hover:bg-white/[0.06] cursor-pointer"
+                  className="md:hidden min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-[#94A3B8] hover:text-white hover:bg-white/[0.06] cursor-pointer shrink-0"
                 >
                   <ArrowLeft className="w-5 h-5" />
                 </button>
                 <UserAvatar photoURL={activeFriend.photoURL} name={activeFriend.displayName} size="sm" />
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-[#F4F2EE] truncate flex items-center gap-1.5">
-                    <span>{activeFriend.displayName}</span>
-                    <span className="text-xs">{getCountryFlag(activeFriend.country)}</span>
+                    <span className="truncate">{activeFriend.displayName}</span>
+                    <span className="text-xs shrink-0">{getCountryFlag(activeFriend.country)}</span>
                   </p>
                   <p className="text-[11px] text-[#34D399]/90 truncate">Bạn bè · @{activeFriend.username}</p>
                 </div>
@@ -316,14 +316,15 @@ export const MessengerPanel: React.FC<MessengerPanelProps> = ({
               <button
                 type="button"
                 onClick={() => setShowInvitePicker((v) => !v)}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold border transition-colors shrink-0 cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 sm:px-3 min-h-[40px] py-2 text-xs font-semibold border transition-colors shrink-0 cursor-pointer whitespace-nowrap ${
                   showInvitePicker
                     ? 'bg-[#CBB47E]/20 border-[#CBB47E]/50 text-[#F0DFB3]'
                     : 'bg-[#CBB47E]/10 hover:bg-[#CBB47E]/18 border-[#CBB47E]/30 text-[#E4D1A1]'
                 }`}
               >
-                <Swords className="w-3.5 h-3.5" />
-                <span>Mời chơi cờ</span>
+                <Swords className="w-3.5 h-3.5 shrink-0" />
+                <span className="sm:hidden">Mời cờ</span>
+                <span className="hidden sm:inline">Mời chơi cờ</span>
               </button>
             </div>
 
@@ -501,13 +502,13 @@ export const MessengerPanel: React.FC<MessengerPanelProps> = ({
             </div>
 
             {/* Message input */}
-            <form onSubmit={handleSend} className="p-3 border-t border-white/[0.07] bg-[#0A101B] flex items-center gap-2">
+            <form onSubmit={handleSend} className="p-2.5 sm:p-3 border-t border-white/[0.07] bg-[#0A101B] flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setShowInvitePicker((v) => !v)}
                 aria-label="Mời chơi cờ"
                 title="Mời chơi cờ vua"
-                className="w-10 h-10 rounded-full bg-[#CBB47E]/12 hover:bg-[#CBB47E]/22 border border-[#CBB47E]/30 text-[#E4D1A1] flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+                className="w-11 h-11 sm:w-10 sm:h-10 rounded-full bg-[#CBB47E]/12 hover:bg-[#CBB47E]/22 border border-[#CBB47E]/30 text-[#E4D1A1] flex items-center justify-center shrink-0 cursor-pointer transition-colors"
               >
                 <Swords className="w-4 h-4" />
               </button>
@@ -517,13 +518,13 @@ export const MessengerPanel: React.FC<MessengerPanelProps> = ({
                 onChange={(e) => setDraft(e.target.value)}
                 maxLength={1000}
                 placeholder={`Nhắn cho ${activeFriend.displayName}...`}
-                className="flex-1 rounded-full bg-[#070B13] border border-white/[0.09] focus:border-[#4092FF]/70 focus:outline-none px-4 py-2.5 text-sm text-[#F4F2EE] placeholder:text-[#64748B] min-h-[42px]"
+                className="flex-1 min-w-0 rounded-full bg-[#070B13] border border-white/[0.09] focus:border-[#4092FF]/70 focus:outline-none px-4 py-2.5 text-[15px] sm:text-sm text-[#F4F2EE] placeholder:text-[#64748B] min-h-[44px] sm:min-h-[42px]"
               />
               <button
                 type="submit"
                 disabled={sending || !draft.trim()}
                 aria-label="Gửi tin nhắn"
-                className="w-10 h-10 rounded-full bg-[#1D72F3] hover:bg-[#3B82F6] text-white flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-40 transition-colors"
+                className="w-11 h-11 sm:w-10 sm:h-10 rounded-full bg-[#1D72F3] hover:bg-[#3B82F6] text-white flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-40 transition-colors"
               >
                 {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
               </button>

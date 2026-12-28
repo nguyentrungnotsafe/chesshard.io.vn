@@ -257,34 +257,12 @@ service cloud.firestore {
     function isValidPostMedia(data) {
       return data.keys().hasAll(['kind', 'order'])
         && data.order is number && data.order >= 0 && data.order <= 520
-        && (
-          (
-            data.kind == 'image'
-            && data.keys().hasOnly(['kind', 'order', 'mime', 'dataUrl', 'width', 'height'])
-            && data.mime in ['image/webp', 'image/jpeg']
-            && isSafePostImageDataUrl(data.dataUrl)
-            && isOptionalNumber(data, 'width', 1, 4096)
-            && isOptionalNumber(data, 'height', 1, 4096)
-          )
-          ||
-          (
-            data.kind == 'video_chunk'
-            && data.keys().hasOnly(['kind', 'order', 'videoId', 'mime', 'chunkIndex', 'totalChunks', 'data'])
-            && data.videoId is string && data.videoId.size() >= 1 && data.videoId.size() <= 64
-            && data.mime in ['video/mp4', 'video/webm', 'video/quicktime']
-            && data.chunkIndex is number && data.chunkIndex >= 0 && data.chunkIndex <= 9
-            && data.totalChunks is number && data.totalChunks >= 1 && data.totalChunks <= 10
-            && data.chunkIndex < data.totalChunks
-            && data.data is string && data.data.size() >= 1 && data.data.size() <= 380000
-          )
-          ||
-          (
-            data.kind == 'video_url'
-            && data.keys().hasOnly(['kind', 'order', 'url', 'provider'])
-            && isSafeHttpsUrl(data.url)
-            && data.provider in ['youtube', 'direct']
-          )
-        );
+        && data.kind == 'image'
+        && data.keys().hasOnly(['kind', 'order', 'mime', 'dataUrl', 'width', 'height'])
+        && data.mime in ['image/webp', 'image/jpeg']
+        && isSafePostImageDataUrl(data.dataUrl)
+        && isOptionalNumber(data, 'width', 1, 4096)
+        && isOptionalNumber(data, 'height', 1, 4096);
     }
     function isValidPostComment(data) {
       return data.keys().hasAll(['authorId', 'authorUsername', 'authorDisplayName', 'text', 'createdAt'])
@@ -640,6 +618,8 @@ service cloud.firestore {
         && isSignedIn()
         && isValidCommunityPost(incoming())
         && incoming().authorId == request.auth.uid
+        && incoming().videoCount == 0
+        && incoming().hasVideo == false
         && incoming().likeCount == 0
         && incoming().commentCount == 0
         && incoming().shareCount == 0
@@ -698,7 +678,7 @@ service cloud.firestore {
         allow create: if isValidId(postId) && isValidId(mediaId)
           && isSignedIn()
           && isValidPostMedia(incoming())
-          && get(/databases/$(database)/documents/communityPosts/$(postId)).data.authorId == request.auth.uid;
+          && getAfter(/databases/$(database)/documents/communityPosts/$(postId)).data.authorId == request.auth.uid;
         allow update: if false;
         allow delete: if isValidId(postId) && isValidId(mediaId)
           && isSignedIn()

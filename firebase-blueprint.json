@@ -287,7 +287,7 @@
     },
     "CommunityPostMedia": {
       "title": "CommunityPostMedia",
-      "description": "Individual compressed image (up to 500 per post), chunked short video (<=2MB), or HTTPS video URL (YouTube, direct MP4, or Firebase Storage up to 1GB).",
+      "description": "Individual compressed image belonging to a community post (up to 500 per post).",
       "type": "object",
       "properties": {
         "kind": { "type": "string", "enum": ["image", "video_chunk", "video_url"] },

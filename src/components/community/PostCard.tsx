@@ -20,6 +20,7 @@ import {
   deleteCommunityPost,
   deletePostComment,
   fetchPostMedia,
+  getCachedPostMedia,
   incrementPostShareCount,
   subscribeToPostComments,
   togglePostLike,
@@ -38,15 +39,19 @@ interface PostCardProps {
   showToast: (msg: string, type?: 'info' | 'success' | 'error') => void;
 }
 
-export const PostCard: React.FC<PostCardProps> = ({
+const PostCardInner: React.FC<PostCardProps> = ({
   post,
   currentProfile,
   highlight = false,
   onRequireLogin,
   showToast,
 }) => {
-  const [media, setMedia] = useState<CommunityPostMediaDoc[]>([]);
-  const [mediaLoading, setMediaLoading] = useState(post.mediaCount > 0);
+  const expectedImageCount = post.imageCount > 0 ? post.imageCount : post.mediaCount;
+  const cachedInitial = expectedImageCount > 0 ? getCachedPostMedia(post.id) : undefined;
+  const [media, setMedia] = useState<CommunityPostMediaDoc[]>(cachedInitial ?? []);
+  const [mediaLoading, setMediaLoading] = useState(
+    expectedImageCount > 0 && (!cachedInitial || cachedInitial.length === 0),
+  );
   const [liked, setLiked] = useState(false);
   const [likeBusy, setLikeBusy] = useState(false);
   const [localLikeOffset, setLocalLikeOffset] = useState(0);
@@ -80,23 +85,55 @@ export const PostCard: React.FC<PostCardProps> = ({
 
   useEffect(() => {
     let active = true;
-    if (post.mediaCount <= 0) {
+    let retryTimer: number | undefined;
+
+    if (expectedImageCount <= 0) {
       setMedia([]);
       setMediaLoading(false);
       return;
     }
-    setMediaLoading(true);
-    fetchPostMedia(post.id)
-      .then((items) => {
-        if (active) setMedia(items);
-      })
-      .finally(() => {
-        if (active) setMediaLoading(false);
-      });
+
+    const cached = getCachedPostMedia(post.id);
+    if (cached && cached.length >= expectedImageCount) {
+      setMedia(cached);
+      setMediaLoading(false);
+      return;
+    }
+    if (cached && cached.length > 0) {
+      setMedia(cached);
+      setMediaLoading(false);
+    } else {
+      setMediaLoading(true);
+    }
+
+    // Fetch and retry briefly if Firestore batch writes for multi-photo posts are still landing
+    const retryDelays = [450, 1100, 2200, 3800];
+    const loadAttempt = (attempt: number) => {
+      fetchPostMedia(post.id, expectedImageCount)
+        .then((items) => {
+          if (!active) return;
+          if (items.length > 0) {
+            setMedia(items);
+            setMediaLoading(false);
+          }
+          if (items.length < expectedImageCount && attempt < retryDelays.length) {
+            retryTimer = window.setTimeout(() => loadAttempt(attempt + 1), retryDelays[attempt]);
+          } else {
+            setMediaLoading(false);
+          }
+        })
+        .catch(() => {
+          if (!active) return;
+          setMediaLoading(false);
+        });
+    };
+
+    loadAttempt(0);
     return () => {
       active = false;
+      if (retryTimer !== undefined) window.clearTimeout(retryTimer);
     };
-  }, [post.id, post.mediaCount]);
+  }, [post.id, expectedImageCount]);
 
   useEffect(() => {
     let active = true;
@@ -191,7 +228,7 @@ export const PostCard: React.FC<PostCardProps> = ({
         author: currentProfile,
         title: shareCaption.trim() || `Chia sẻ: ${post.title}`,
         body: '',
-        media: { images: [], videoFiles: [], videoUrls: [] },
+        media: { images: [] },
         sharedFrom: {
           id: post.id,
           title: post.title,
@@ -386,7 +423,7 @@ export const PostCard: React.FC<PostCardProps> = ({
         </div>
       )}
 
-      {/* Images & Videos */}
+      {/* Images */}
       <PostMediaGallery media={media} loading={mediaLoading} />
 
       {/* Counters row */}
@@ -410,19 +447,19 @@ export const PostCard: React.FC<PostCardProps> = ({
         </div>
       )}
 
-      {/* Facebook-style Action Bar */}
+      {/* Action Bar */}
       <div className="grid grid-cols-3 gap-1 pt-2 border-t border-white/[0.08]">
         <button
           type="button"
           onClick={handleToggleLike}
           disabled={likeBusy}
-          className={`flex items-center justify-center gap-2 rounded-lg py-2 text-xs sm:text-[13px] font-medium transition-colors cursor-pointer ${
+          className={`flex items-center justify-center gap-1.5 sm:gap-2 rounded-xl py-2.5 min-h-[42px] text-[12px] sm:text-[13px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
             liked
               ? 'text-[#F87171] bg-red-500/10'
               : 'text-[#94A3B8] hover:bg-white/[0.05] hover:text-[#F8FAFC]'
           }`}
         >
-          <Heart className="w-4 h-4" fill={liked ? 'currentColor' : 'none'} />
+          <Heart className="w-4 h-4 shrink-0" fill={liked ? 'currentColor' : 'none'} />
           Thích
         </button>
 
@@ -435,26 +472,26 @@ export const PostCard: React.FC<PostCardProps> = ({
             }
             setCommentsOpen((v) => !v);
           }}
-          className={`flex items-center justify-center gap-2 rounded-lg py-2 text-xs sm:text-[13px] font-medium transition-colors cursor-pointer ${
+          className={`flex items-center justify-center gap-1.5 sm:gap-2 rounded-xl py-2.5 min-h-[42px] text-[12px] sm:text-[13px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
             commentsOpen
               ? 'text-[#6BB0FF] bg-[#1D72F3]/10'
               : 'text-[#94A3B8] hover:bg-white/[0.05] hover:text-[#F8FAFC]'
           }`}
         >
-          <MessageCircle className="w-4 h-4" />
+          <MessageCircle className="w-4 h-4 shrink-0" />
           Bình luận
         </button>
 
         <button
           type="button"
           onClick={() => setShareOpen((v) => !v)}
-          className={`flex items-center justify-center gap-2 rounded-lg py-2 text-xs sm:text-[13px] font-medium transition-colors cursor-pointer ${
+          className={`flex items-center justify-center gap-1.5 sm:gap-2 rounded-xl py-2.5 min-h-[42px] text-[12px] sm:text-[13px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
             shareOpen
               ? 'text-[#34D399] bg-[#34D399]/10'
               : 'text-[#94A3B8] hover:bg-white/[0.05] hover:text-[#F8FAFC]'
           }`}
         >
-          <Share2 className="w-4 h-4" />
+          <Share2 className="w-4 h-4 shrink-0" />
           Chia sẻ
         </button>
       </div>
@@ -505,15 +542,15 @@ export const PostCard: React.FC<PostCardProps> = ({
               onChange={(e) => setCommentText(e.target.value)}
               maxLength={800}
               placeholder={currentProfile ? 'Viết bình luận...' : 'Đăng nhập để bình luận...'}
-              className="flex-1 rounded-full bg-[#0B1120] border border-[#1E293B] focus:border-[#4092FF] focus:outline-none px-4 py-2 text-xs text-[#F8FAFC] min-h-[38px]"
+              className="flex-1 rounded-full bg-[#080D17] border border-white/[0.09] focus:border-[#4092FF] focus:outline-none px-4 py-2 text-[15px] sm:text-xs text-[#F8FAFC] min-h-[42px]"
             />
             <button
               type="submit"
               disabled={commentBusy || !commentText.trim()}
               aria-label="Gửi bình luận"
-              className="w-9 h-9 rounded-full bg-[#1D72F3] hover:bg-[#3B82F6] text-white flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-40"
+              className="w-10 h-10 rounded-full bg-[#1D72F3] hover:bg-[#3B82F6] text-white flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-40"
             >
-              {commentBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+              {commentBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
             </button>
           </form>
 
@@ -562,3 +599,6 @@ export const PostCard: React.FC<PostCardProps> = ({
     </article>
   );
 };
+
+export const PostCard = React.memo(PostCardInner);
+
