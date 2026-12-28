@@ -256,7 +256,7 @@ export const DashboardPage: React.FC = () => {
                 Bảng danh vọng Top 10
               </h2>
               <p className="text-[13px] text-[#848E9E] mt-1">
-                Dữ liệu thời gian thực từ Firestore
+                Cập nhật theo thời gian thực
               </p>
             </div>
             <Link

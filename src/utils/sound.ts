@@ -266,7 +266,7 @@ export function mapFirebaseErrorVi(error: unknown): string {
     return 'Cửa sổ đăng nhập Google đã bị đóng.';
   }
   if (msg.includes('auth/operation-not-allowed')) {
-    return 'Phương thức đăng nhập Email/Mật khẩu chưa được bật trong Firebase Console. Bạn có thể đăng nhập bằng Google ngay lúc này.';
+    return 'Đăng nhập bằng Email/Mật khẩu hiện tạm thời chưa khả dụng. Vui lòng tiếp tục với Google nhé.';
   }
   if (msg.includes('auth/network-request-failed')) {
     return 'Không thể kết nối đến máy chủ. Vui lòng kiểm tra internet.';

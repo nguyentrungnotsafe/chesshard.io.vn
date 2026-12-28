@@ -1178,7 +1178,7 @@ export const ProfilePage: React.FC = () => {
             <div className="space-y-2">
               <h2 className="text-lg font-bold text-red-400">Xóa tài khoản</h2>
               <p className="text-xs text-[#94A3B8] leading-relaxed">
-                Thao tác này sẽ xóa vĩnh viễn hồ sơ, cài đặt và đăng nhập Firebase của bạn. Không thể hoàn tác.
+                Thao tác này sẽ xóa vĩnh viễn hồ sơ, cài đặt và tài khoản ChessHard của bạn. Không thể hoàn tác.
               </p>
             </div>
             {confirmDelete ? (

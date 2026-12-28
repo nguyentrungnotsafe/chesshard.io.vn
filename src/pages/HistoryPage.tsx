@@ -70,7 +70,7 @@ export const HistoryPage: React.FC = () => {
               Lịch sử ván đấu
             </h1>
             <p className="text-[13.5px] text-[#848E9E]">
-              Tự động lưu trữ cục bộ và đồng bộ an toàn lên Firestore khi bạn đăng nhập.
+              Tự động lưu trên thiết bị và đồng bộ an toàn theo tài khoản khi bạn đăng nhập.
             </p>
           </div>
 

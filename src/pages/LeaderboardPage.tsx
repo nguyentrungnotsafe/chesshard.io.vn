@@ -49,7 +49,7 @@ export const LeaderboardPage: React.FC = () => {
               Top 10 Kỳ thủ <span className="text-[#DDE9FA]">ChessHard</span>
             </h1>
             <p className="text-[13.5px] text-[#848E9E]">
-              Xếp hạng thực từ Firestore · Tối thiểu {LEADERBOARD_MIN_RANKED_GAMES} ván xếp hạng hợp lệ · Không dùng dữ liệu giả lập.
+              Bảng xếp hạng trực tuyến · Tối thiểu {LEADERBOARD_MIN_RANKED_GAMES} ván xếp hạng hợp lệ.
             </p>
           </div>
         </div>

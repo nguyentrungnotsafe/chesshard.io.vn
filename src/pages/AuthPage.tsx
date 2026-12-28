@@ -212,7 +212,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ mode }) => {
             <p className="text-[13px] text-[#848E9E] leading-snug">
               {mode === 'login'
                 ? 'Đồng bộ biên bản ván đấu, thứ hạng ELO và cài đặt cá nhân trên mọi thiết bị.'
-                : 'Khởi tạo hồ sơ kỳ thủ bảo mật qua Firebase Authentication.'}
+                : 'Tạo tài khoản miễn phí để đồng bộ ván đấu, thứ hạng và giao lưu cộng đồng.'}
             </p>
           </div>
 
@@ -417,8 +417,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ mode }) => {
           </form>
 
           <p className="text-[11px] text-[#626B7A] leading-relaxed text-center">
-            Google đăng nhập hoạt động trực tiếp. Email/Mật khẩu yêu cầu bật trong{' '}
-            <span className="text-[#8E97A6]">Firebase Console → Authentication</span>.
+            Thông tin tài khoản của bạn được bảo mật và chỉ dùng để đồng bộ trên ChessHard.
           </p>
         </div>
       </div>

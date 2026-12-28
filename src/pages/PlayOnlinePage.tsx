@@ -335,7 +335,7 @@ export const PlayOnlinePage: React.FC = () => {
           Đăng nhập để đấu trực tuyến
         </h1>
         <p className="text-[14px] text-[#848E9E] leading-relaxed">
-          Các ván đấu trực tuyến, ghép cặp tự động và bảng xếp hạng Top 10 yêu cầu tài khoản Firebase đã đăng nhập.
+          Vui lòng đăng nhập để thi đấu trực tuyến, ghép cặp tự động và ghi danh trên bảng xếp hạng Top 10.
         </p>
         <div className="flex flex-col sm:flex-row gap-3 justify-center pt-3">
           <Link
@@ -916,14 +916,13 @@ export const PlayOnlinePage: React.FC = () => {
     <div className="max-w-5xl space-y-10">
       <header className="space-y-2 pb-7 border-b border-white/[0.08]">
         <p className="text-[11px] uppercase tracking-[0.24em] text-[#6E7786]">
-          Đồng bộ Cloud Firestore
+          Đấu trường thời gian thực
         </p>
         <h1 className="font-display text-4xl sm:text-5xl font-semibold text-[#F2F0EC] leading-[1.08]">
           Đấu trường <span className="text-[#DDE9FA]">trực tuyến</span>
         </h1>
         <p className="text-[13.5px] text-[#848E9E] max-w-2xl">
-          Để bảo mật chống gian lận ELO, việc cộng/trừ điểm cạnh tranh chính thức được xác thực qua Cloud Function{' '}
-          <span className="font-mono-num text-[#B0B7C3]">finalizeRankedMatch</span> khi triển khai máy chủ Firebase.
+          Thách đấu kỳ thủ trực tuyến theo thời gian thực, ghép trận nhanh hoặc tạo phòng riêng gửi cho bạn bè.
         </p>
       </header>
 
