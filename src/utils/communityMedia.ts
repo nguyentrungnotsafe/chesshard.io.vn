@@ -1,10 +1,11 @@
-export const MAX_POST_IMAGES = 6;
-export const MAX_POST_VIDEOS = 2;
-export const MAX_POST_MEDIA_TOTAL = 8;
+export const MAX_POST_IMAGES = 500;
+export const MAX_POST_VIDEOS = 10;
+export const MAX_POST_MEDIA_TOTAL = 510;
 export const MAX_POST_IMAGE_RAW_BYTES = 12 * 1024 * 1024;
 export const MAX_POST_IMAGE_DATA_URL_LENGTH = 155000;
 export const MAX_POST_IMAGE_MAX_EDGE = 960;
-export const MAX_POST_VIDEO_BYTES = 2 * 1024 * 1024; // 2 MB chunked video upload
+export const MAX_POST_VIDEO_BYTES = 2 * 1024 * 1024; // 2 MB inline Firestore chunk upload
+export const MAX_STORAGE_VIDEO_BYTES = 1024 * 1024 * 1024; // 1 GB direct Firebase Storage upload
 export const VIDEO_CHUNK_BASE64_LENGTH = 340000;
 export const MAX_VIDEO_CHUNKS = 10;
 
@@ -223,6 +224,33 @@ export async function readAndChunkVideoFile(file: File): Promise<{
   };
 }
 
+export function validateLargeVideoFile(file: { type: string; size: number }): {
+  ok: boolean;
+  error?: string;
+} {
+  if (!ALLOWED_VIDEO_MIMES.has(file.type)) {
+    return { ok: false, error: 'Chỉ hỗ trợ video định dạng MP4, WebM hoặc MOV.' };
+  }
+  if (file.size <= 0) {
+    return { ok: false, error: 'Tệp video không hợp lệ.' };
+  }
+  if (file.size > MAX_STORAGE_VIDEO_BYTES) {
+    return { ok: false, error: 'Video vượt quá giới hạn 1 GB. Vui lòng chọn tệp ≤ 1 GB hoặc dán liên kết YouTube.' };
+  }
+  return { ok: true };
+}
+
+export function formatFileSizeLabel(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 KB';
+  if (bytes >= 1024 * 1024 * 1024) {
+    return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+  }
+  if (bytes >= 1024 * 1024) {
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  }
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
 export function formatRelativeTimeVi(ts: number, now = Date.now()): string {
   const diffSec = Math.max(0, Math.floor((now - ts) / 1000));
   if (diffSec < 45) return 'Vừa xong';
@@ -246,3 +274,37 @@ export function matchesUserSearch(
     user.displayName.toLowerCase().includes(clean)
   );
 }
+
+export interface ChessInvitePayload {
+  code: string;
+  label: string;
+  ranked: boolean;
+  roomId: string;
+}
+
+const INVITE_CODE_RE = /^[A-Z0-9]{4,12}$/;
+const INVITE_ROOM_ID_RE = /^[a-zA-Z0-9_\-]{1,128}$/;
+const INVITE_MSG_RE = /^\[\[CHESS_INVITE\|([A-Z0-9]{4,12})\|([^|\]]{1,24})\|([01])\|([a-zA-Z0-9_\-]{1,128})\]\]$/;
+
+export function encodeChessInviteMessage(payload: ChessInvitePayload): string {
+  const code = payload.code.trim().toUpperCase();
+  const roomId = payload.roomId.trim();
+  if (!INVITE_CODE_RE.test(code) || !INVITE_ROOM_ID_RE.test(roomId)) {
+    throw new Error('Mã phòng cờ không hợp lệ.');
+  }
+  const label = payload.label.replace(/[|\]]/g, '').trim().slice(0, 24) || '5+0';
+  const rankedBit = payload.ranked ? '1' : '0';
+  return `[[CHESS_INVITE|${code}|${label}|${rankedBit}|${roomId}]]`;
+}
+
+export function parseChessInviteMessage(text: string): ChessInvitePayload | null {
+  const m = text.trim().match(INVITE_MSG_RE);
+  if (!m) return null;
+  return {
+    code: m[1],
+    label: m[2].trim(),
+    ranked: m[3] === '1',
+    roomId: m[4],
+  };
+}
+

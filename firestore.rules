@@ -240,9 +240,9 @@ service cloud.firestore {
         && isOptionalString(data, 'authorCountry', 8)
         && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
         && isOptionalString(data, 'body', 2000)
-        && data.mediaCount is number && data.mediaCount >= 0 && data.mediaCount <= 8
-        && data.imageCount is number && data.imageCount >= 0 && data.imageCount <= 6
-        && data.videoCount is number && data.videoCount >= 0 && data.videoCount <= 2
+        && data.mediaCount is number && data.mediaCount >= 0 && data.mediaCount <= 510
+        && data.imageCount is number && data.imageCount >= 0 && data.imageCount <= 500
+        && data.videoCount is number && data.videoCount >= 0 && data.videoCount <= 10
         && data.hasVideo is bool
         && isOptionalString(data, 'sharedPostId', 128)
         && isOptionalString(data, 'sharedPostTitle', 140)
@@ -256,7 +256,7 @@ service cloud.firestore {
     }
     function isValidPostMedia(data) {
       return data.keys().hasAll(['kind', 'order'])
-        && data.order is number && data.order >= 0 && data.order <= 10
+        && data.order is number && data.order >= 0 && data.order <= 520
         && (
           (
             data.kind == 'image'

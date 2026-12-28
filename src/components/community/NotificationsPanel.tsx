@@ -100,9 +100,9 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
   };
 
   return (
-    <div className="ch-card p-4 sm:p-5 space-y-4">
+    <div className="rounded-2xl bg-[#0D1320]/90 border border-white/[0.07] p-4 sm:p-6 space-y-4">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-base sm:text-lg font-bold text-[#F8FAFC] flex items-center gap-2">
+        <h2 className="text-base sm:text-lg font-semibold text-[#F4F2EE] flex items-center gap-2">
           <Bell className="w-4 h-4 text-[#6BB0FF]" />
           Thông báo ({unreadIds.length} chưa đọc)
         </h2>
@@ -110,7 +110,7 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
           <button
             type="button"
             onClick={handleMarkAll}
-            className="text-xs font-semibold text-[#6BB0FF] hover:text-[#93C5FD] inline-flex items-center gap-1 cursor-pointer"
+            className="text-xs font-medium text-[#6BB0FF] hover:text-[#93C5FD] inline-flex items-center gap-1 cursor-pointer"
           >
             <CheckCheck className="w-4 h-4" />
             Đọc tất cả
@@ -119,7 +119,7 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
       </div>
 
       {notifications.length === 0 ? (
-        <div className="py-10 text-center space-y-2 text-[#64748B]">
+        <div className="py-12 text-center space-y-2 text-[#6E7A8D]">
           <Bell className="w-7 h-7 mx-auto opacity-50" />
           <p className="text-sm">Chưa có thông báo nào.</p>
           <p className="text-xs">Khi có ai thích, bình luận, chia sẻ hoặc gửi lời mời kết bạn sẽ hiện ở đây.</p>
@@ -139,12 +139,12 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
                   if (!n.read) void markNotificationRead(currentProfile.uid, n.id);
                   if (n.postId) onOpenPost(n.postId);
                 }}
-                className={`rounded-xl p-3 border transition-colors flex items-start gap-3 ${
+                className={`rounded-xl p-3.5 border transition-colors flex items-start gap-3 ${
                   n.postId ? 'cursor-pointer' : ''
                 } ${
                   n.read
-                    ? 'bg-[#0B1120] border-[#1E293B]'
-                    : 'bg-[#1D72F3]/10 border-[#4092FF]/35'
+                    ? 'bg-[#080D17] border-white/[0.06] hover:bg-white/[0.025]'
+                    : 'bg-[#1D72F3]/10 border-[#4092FF]/30'
                 }`}
               >
                 <div className="relative shrink-0">

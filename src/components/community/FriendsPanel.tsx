@@ -125,13 +125,13 @@ export const FriendsPanel: React.FC<FriendsPanelProps> = ({
   return (
     <div className="space-y-5">
       {/* Facebook-style Username Search */}
-      <div className="ch-card p-4 sm:p-5 space-y-4">
+      <div className="rounded-2xl bg-[#0D1320]/90 border border-white/[0.07] p-4 sm:p-6 space-y-4">
         <div className="space-y-1">
-          <h2 className="text-base sm:text-lg font-bold text-[#F8FAFC] flex items-center gap-2">
+          <h2 className="text-base sm:text-lg font-semibold text-[#F4F2EE] flex items-center gap-2">
             <Search className="w-4 h-4 text-[#6BB0FF]" />
             Tìm kiếm & kết bạn theo @username
           </h2>
-          <p className="text-xs text-[#848E9E]">
+          <p className="text-xs text-[#8B95A6]">
             Nhập chính xác tên người dùng (@username) hoặc tên hiển thị để tìm và gửi lời mời kết bạn.
           </p>
         </div>
@@ -144,7 +144,7 @@ export const FriendsPanel: React.FC<FriendsPanelProps> = ({
               value={queryText}
               onChange={(e) => setQueryText(e.target.value)}
               placeholder="Ví dụ: @nguyentrung hoặc hoàng tuấn..."
-              className="w-full rounded-xl bg-[#0B1120] border border-[#1E293B] focus:border-[#4092FF] focus:outline-none pl-10 pr-4 py-2.5 text-sm text-[#F8FAFC] min-h-[44px]"
+              className="w-full rounded-xl bg-[#080D17] border border-white/[0.08] focus:border-[#4092FF]/70 focus:outline-none pl-10 pr-4 py-2.5 text-sm text-[#F4F2EE] min-h-[44px] transition-colors"
             />
           </div>
           <button
@@ -159,7 +159,7 @@ export const FriendsPanel: React.FC<FriendsPanelProps> = ({
         {hasSearched && (
           <div className="space-y-2.5 pt-1">
             {results.length === 0 ? (
-              <p className="text-xs text-[#64748B] text-center py-4 bg-[#0B1120] rounded-xl border border-[#1E293B]">
+              <p className="text-xs text-[#6E7A8D] text-center py-5 bg-[#080D17] rounded-xl border border-white/[0.06]">
                 Không tìm thấy kỳ thủ nào khớp với "{queryText.trim()}".
               </p>
             ) : (
@@ -170,7 +170,7 @@ export const FriendsPanel: React.FC<FriendsPanelProps> = ({
                 return (
                   <div
                     key={u.uid}
-                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl bg-[#0B1120] border border-[#1E293B] p-3"
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl bg-[#080D17] border border-white/[0.06] p-3.5"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <UserAvatar photoURL={u.photoURL} name={u.displayName} size="md" />
@@ -252,14 +252,14 @@ export const FriendsPanel: React.FC<FriendsPanelProps> = ({
       </div>
 
       {/* Incoming Friend Requests */}
-      <div className="ch-card p-4 sm:p-5 space-y-3.5">
-        <h2 className="text-base font-bold text-[#F8FAFC] flex items-center gap-2">
+      <div className="rounded-2xl bg-[#0D1320]/90 border border-white/[0.07] p-4 sm:p-6 space-y-3.5">
+        <h2 className="text-base font-semibold text-[#F4F2EE] flex items-center gap-2">
           <UserPlus className="w-4 h-4 text-[#CBB47E]" />
           Lời mời kết bạn ({incomingRequests.length})
         </h2>
 
         {incomingRequests.length === 0 ? (
-          <p className="text-xs text-[#64748B] py-2">
+          <p className="text-xs text-[#6E7A8D] py-2">
             Bạn chưa có lời mời kết bạn mới nào.
           </p>
         ) : (
@@ -267,7 +267,7 @@ export const FriendsPanel: React.FC<FriendsPanelProps> = ({
             {incomingRequests.map((req) => (
               <div
                 key={req.pairId}
-                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl bg-[#0B1120] border border-[#CBB47E]/25 p-3"
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl bg-[#080D17] border border-[#CBB47E]/25 p-3.5"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <UserAvatar photoURL={req.fromPhotoURL} name={req.fromDisplayName} size="md" />
@@ -307,14 +307,14 @@ export const FriendsPanel: React.FC<FriendsPanelProps> = ({
       </div>
 
       {/* Confirmed Friends List */}
-      <div className="ch-card p-4 sm:p-5 space-y-3.5">
-        <h2 className="text-base font-bold text-[#F8FAFC] flex items-center gap-2">
+      <div className="rounded-2xl bg-[#0D1320]/90 border border-white/[0.07] p-4 sm:p-6 space-y-3.5">
+        <h2 className="text-base font-semibold text-[#F4F2EE] flex items-center gap-2">
           <Users className="w-4 h-4 text-[#34D399]" />
           Bạn bè của bạn ({friends.length})
         </h2>
 
         {friends.length === 0 ? (
-          <p className="text-xs text-[#64748B] py-2">
+          <p className="text-xs text-[#6E7A8D] py-2">
             Chưa có bạn bè nào. Hãy tìm kiếm @username ở trên để kết bạn và mở khóa Nhắn tin riêng!
           </p>
         ) : (
@@ -322,7 +322,7 @@ export const FriendsPanel: React.FC<FriendsPanelProps> = ({
             {friends.map((f) => (
               <div
                 key={f.pairId}
-                className="flex items-center justify-between gap-2.5 rounded-xl bg-[#0B1120] border border-[#1E293B] p-3"
+                className="flex items-center justify-between gap-2.5 rounded-xl bg-[#080D17] border border-white/[0.06] p-3.5"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <UserAvatar photoURL={f.photoURL} name={f.displayName} size="sm" />

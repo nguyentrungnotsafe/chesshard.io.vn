@@ -17,6 +17,7 @@ import {
   writeBatch,
   type Unsubscribe,
 } from 'firebase/firestore';
+import { getDownloadURL, ref as storageRef, uploadBytesResumable } from 'firebase/storage';
 import type {
   CommunityComment,
   CommunityNotification,
@@ -35,9 +36,13 @@ import {
   classifyVideoUrl,
   makeFriendPairId,
   matchesUserSearch,
+  MAX_POST_IMAGES,
+  MAX_POST_MEDIA_TOTAL,
+  MAX_POST_VIDEOS,
   sortPairUids,
+  validateLargeVideoFile,
 } from '../utils/communityMedia';
-import { db, handleFirestoreError, OperationType } from './firebase';
+import { db, handleFirestoreError, OperationType, storage } from './firebase';
 
 function toMillis(val: unknown): number {
   if (typeof val === 'number' && Number.isFinite(val)) return val;
@@ -239,10 +244,79 @@ export interface NewPostMediaDraft {
     mime: 'video/mp4' | 'video/webm' | 'video/quicktime';
     chunks: string[];
   }>;
+  largeVideoFiles?: File[];
   videoUrls: Array<{
     url: string;
     provider: 'youtube' | 'direct';
   }>;
+}
+
+function mapStorageUploadError(err: unknown): string {
+  const code =
+    err && typeof err === 'object' && 'code' in err ? String((err as { code?: unknown }).code ?? '') : '';
+  if (
+    code === 'storage/unauthorized' ||
+    code === 'storage/unauthenticated' ||
+    code === 'storage/bucket-not-found' ||
+    code === 'storage/project-not-found' ||
+    code === 'storage/unknown'
+  ) {
+    return 'Dự án Firebase hiện chưa bật Firebase Storage (hoặc chưa cấu hình quyền tải lên) để lưu trực tiếp video lớn tới 1 GB. Vui lòng bật Storage trong Firebase Console (gói Blaze), hoặc tạm thời đăng video dài bằng Link YouTube / video ngắn ≤ 2 MB.';
+  }
+  if (code === 'storage/canceled') {
+    return 'Đã hủy tải video lên.';
+  }
+  if (code === 'storage/retry-limit-exceeded') {
+    return 'Kết nối mạng bị gián đoạn khi tải video lớn. Vui lòng thử lại khi mạng ổn định hơn.';
+  }
+  return err instanceof Error ? err.message : 'Không thể tải video lên lúc này.';
+}
+
+export function uploadLargeCommunityVideo(params: {
+  uid: string;
+  postId: string;
+  file: File;
+  index: number;
+  onPercent?: (percent: number) => void;
+}): Promise<string> {
+  const check = validateLargeVideoFile(params.file);
+  if (!check.ok) {
+    return Promise.reject(new Error(check.error || 'Tệp video không hợp lệ.'));
+  }
+
+  const ext = params.file.type === 'video/webm' ? 'webm' : params.file.type === 'video/quicktime' ? 'mov' : 'mp4';
+  const safePath = `communityVideos/${params.uid}/${params.postId}/v${params.index}_${Date.now()}.${ext}`;
+  const ref = storageRef(storage, safePath);
+
+  return new Promise((resolve, reject) => {
+    const task = uploadBytesResumable(ref, params.file, {
+      contentType: params.file.type || 'video/mp4',
+    });
+
+    task.on(
+      'state_changed',
+      (snap) => {
+        if (snap.totalBytes > 0) {
+          params.onPercent?.(Math.min(100, Math.round((snap.bytesTransferred / snap.totalBytes) * 100)));
+        }
+      },
+      (err) => {
+        reject(new Error(mapStorageUploadError(err)));
+      },
+      async () => {
+        try {
+          const downloadUrl = await getDownloadURL(task.snapshot.ref);
+          if (downloadUrl.length > 500) {
+            reject(new Error('Đường dẫn video sau khi tải lên quá dài.'));
+            return;
+          }
+          resolve(downloadUrl);
+        } catch (err) {
+          reject(new Error(mapStorageUploadError(err)));
+        }
+      },
+    );
+  });
 }
 
 export async function createCommunityPost(params: {
@@ -250,6 +324,7 @@ export async function createCommunityPost(params: {
   title: string;
   body?: string;
   media: NewPostMediaDraft;
+  onProgress?: (label: string) => void;
   sharedFrom?: Pick<CommunityPost, 'id' | 'title' | 'authorDisplayName' | 'authorUsername' | 'authorId'>;
 }): Promise<string> {
   const cleanTitle = params.title.trim().slice(0, 140);
@@ -257,15 +332,42 @@ export async function createCommunityPost(params: {
     throw new Error('Vui lòng nhập tiêu đề bài viết.');
   }
   const cleanBody = (params.body ?? '').trim().slice(0, 2000);
+  const largeVideos = params.media.largeVideoFiles ?? [];
   const imageCount = params.media.images.length;
-  const videoCount = params.media.videoFiles.length + params.media.videoUrls.length;
+  const videoCount = params.media.videoFiles.length + largeVideos.length + params.media.videoUrls.length;
   const mediaCount = imageCount + videoCount;
-  if (imageCount > 6) throw new Error('Tối đa 6 hình ảnh mỗi bài viết.');
-  if (videoCount > 2) throw new Error('Tối đa 2 video mỗi bài viết.');
-  if (mediaCount > 8) throw new Error('Tối đa 8 hình ảnh và video mỗi bài viết.');
+  if (imageCount > MAX_POST_IMAGES) throw new Error(`Tối đa ${MAX_POST_IMAGES} hình ảnh mỗi bài viết.`);
+  if (videoCount > MAX_POST_VIDEOS) throw new Error(`Tối đa ${MAX_POST_VIDEOS} video mỗi bài viết.`);
+  if (mediaCount > MAX_POST_MEDIA_TOTAL) throw new Error(`Tối đa ${MAX_POST_MEDIA_TOTAL} tệp mỗi bài viết.`);
 
   const postId = makeSimpleId('post');
   const postRef = doc(db, 'communityPosts', postId);
+
+  // 0. Upload large (>2MB, <=1GB) videos to Firebase Storage BEFORE creating post doc
+  // so no empty/orphan post is left behind if Storage is not enabled yet.
+  const uploadedStorageVideoUrls: string[] = [];
+  for (let i = 0; i < largeVideos.length; i += 1) {
+    const file = largeVideos[i];
+    params.onProgress?.(
+      largeVideos.length > 1
+        ? `Đang tải video ${i + 1}/${largeVideos.length} (0%)...`
+        : 'Đang tải video (0%)...',
+    );
+    const url = await uploadLargeCommunityVideo({
+      uid: params.author.uid,
+      postId,
+      file,
+      index: i,
+      onPercent: (pct) => {
+        params.onProgress?.(
+          largeVideos.length > 1
+            ? `Đang tải video ${i + 1}/${largeVideos.length} (${pct}%)...`
+            : `Đang tải video (${pct}%)...`,
+        );
+      },
+    });
+    uploadedStorageVideoUrls.push(url);
+  }
 
   const payload: Record<string, unknown> = {
     authorId: params.author.uid,
@@ -294,23 +396,35 @@ export async function createCommunityPost(params: {
   }
 
   try {
+    params.onProgress?.('Đang tạo bài viết...');
     // 1. Create parent post doc first so media subcollection rules can verify authorId
     await setDoc(postRef, payload);
 
-    // 2. Write media items into /communityPosts/{postId}/media/{mediaId}
-    let order = 0;
-    for (const img of params.media.images) {
-      const mediaId = `img_${order}`;
-      await setDoc(doc(db, 'communityPosts', postId, 'media', mediaId), {
-        kind: 'image',
-        order,
-        mime: img.mime,
-        dataUrl: img.dataUrl,
-        width: img.width,
-        height: img.height,
-      });
-      order += 1;
+    // 2. Write images in parallel batches of 6 for fast multi-image uploads
+    const IMAGE_BATCH = 6;
+    let doneImages = 0;
+    for (let start = 0; start < params.media.images.length; start += IMAGE_BATCH) {
+      const slice = params.media.images.slice(start, start + IMAGE_BATCH);
+      await Promise.all(
+        slice.map((img, idx) => {
+          const order = start + idx;
+          return setDoc(doc(db, 'communityPosts', postId, 'media', `img_${order}`), {
+            kind: 'image',
+            order,
+            mime: img.mime,
+            dataUrl: img.dataUrl,
+            width: img.width,
+            height: img.height,
+          });
+        }),
+      );
+      doneImages += slice.length;
+      if (params.media.images.length > 1) {
+        params.onProgress?.(`Đang tải ảnh ${doneImages}/${params.media.images.length}...`);
+      }
     }
+
+    let order = params.media.images.length;
 
     for (const vid of params.media.videoFiles) {
       const totalChunks = vid.chunks.length;
@@ -326,6 +440,16 @@ export async function createCommunityPost(params: {
           data: vid.chunks[i],
         });
       }
+      order += 1;
+    }
+
+    for (const storageUrl of uploadedStorageVideoUrls) {
+      await setDoc(doc(db, 'communityPosts', postId, 'media', `vs_${order}`), {
+        kind: 'video_url',
+        order,
+        url: storageUrl,
+        provider: 'direct',
+      });
       order += 1;
     }
 
@@ -426,13 +550,63 @@ export async function deleteCommunityPost(postId: string): Promise<void> {
   try {
     const mediaSnap = await getDocs(collection(db, 'communityPosts', postId, 'media')).catch(() => null);
     if (mediaSnap && !mediaSnap.empty) {
-      const batch = writeBatch(db);
-      mediaSnap.docs.forEach((d) => batch.delete(d.ref));
-      await batch.commit().catch(() => {});
+      const docs = mediaSnap.docs;
+      for (let i = 0; i < docs.length; i += 400) {
+        const batch = writeBatch(db);
+        docs.slice(i, i + 400).forEach((d) => batch.delete(d.ref));
+        await batch.commit().catch(() => {});
+      }
     }
     await deleteDoc(doc(db, 'communityPosts', postId));
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, `communityPosts/${postId}`);
+  }
+}
+
+export function subscribeToUserCommunityPosts(
+  authorUid: string,
+  cb: (posts: CommunityPost[]) => void,
+  onError?: (err: Error) => void,
+  maxPosts = 60,
+): Unsubscribe {
+  const q = query(
+    collection(db, 'communityPosts'),
+    where('authorId', '==', authorUid),
+    limit(maxPosts),
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const items = snap.docs
+        .map((d) => mapPostDoc(d.id, d.data()))
+        .sort((a, b) => b.createdAt - a.createdAt);
+      cb(items);
+    },
+    (err) => {
+      console.warn('User community posts snapshot error:', err.message);
+      onError?.(err);
+    },
+  );
+}
+
+export async function updateCommunityPost(params: {
+  postId: string;
+  title: string;
+  body: string;
+}): Promise<void> {
+  const cleanTitle = params.title.trim().slice(0, 140);
+  if (!cleanTitle) {
+    throw new Error('Tiêu đề bài viết không được để trống.');
+  }
+  const cleanBody = params.body.trim().slice(0, 2000);
+  try {
+    await updateDoc(doc(db, 'communityPosts', params.postId), {
+      title: cleanTitle,
+      body: cleanBody,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `communityPosts/${params.postId}`);
   }
 }
 

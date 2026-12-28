@@ -1,13 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Check,
   Copy,
   Heart,
   Loader2,
   MessageCircle,
+  Pencil,
   Repeat2,
   Send,
   Share2,
   Trash2,
+  X,
 } from 'lucide-react';
 import type { CommunityComment, CommunityPost, CommunityPostMediaDoc, PublicProfile } from '../../types/chess';
 import {
@@ -20,6 +23,7 @@ import {
   incrementPostShareCount,
   subscribeToPostComments,
   togglePostLike,
+  updateCommunityPost,
 } from '../../services/community';
 import { formatRelativeTimeVi } from '../../utils/communityMedia';
 import { getCountryFlag, getCountryLabel } from '../../utils/country';
@@ -58,8 +62,17 @@ export const PostCard: React.FC<PostCardProps> = ({
 
   const [deleting, setDeleting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [editTitle, setEditTitle] = useState(post.title);
+  const [editBody, setEditBody] = useState(post.body);
+  const [editSaving, setEditSaving] = useState(false);
 
   const isAuthor = currentProfile?.uid === post.authorId;
+
+  useEffect(() => {
+    setEditTitle(post.title);
+    setEditBody(post.body);
+  }, [post.title, post.body]);
 
   useEffect(() => {
     setLocalLikeOffset(0);
@@ -197,6 +210,29 @@ export const PostCard: React.FC<PostCardProps> = ({
     }
   };
 
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanTitle = editTitle.trim();
+    if (!cleanTitle) {
+      showToast('Tiêu đề bài viết không được để trống.', 'error');
+      return;
+    }
+    setEditSaving(true);
+    try {
+      await updateCommunityPost({
+        postId: post.id,
+        title: cleanTitle,
+        body: editBody,
+      });
+      setEditing(false);
+      showToast('Đã cập nhật bài viết!', 'success');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Không thể cập nhật bài viết.', 'error');
+    } finally {
+      setEditSaving(false);
+    }
+  };
+
   const handleDeletePost = async () => {
     setDeleting(true);
     try {
@@ -214,8 +250,8 @@ export const PostCard: React.FC<PostCardProps> = ({
   return (
     <article
       id={`post-${post.id}`}
-      className={`ch-card p-4 sm:p-5 space-y-3.5 transition-colors ${
-        highlight ? 'border-[#4092FF]/70 ring-1 ring-[#4092FF]/35' : ''
+      className={`rounded-2xl bg-[#0D1320]/90 border p-4 sm:p-6 space-y-4 transition-colors shadow-[0_6px_28px_rgba(0,0,0,0.22)] ${
+        highlight ? 'border-[#4092FF]/70 ring-1 ring-[#4092FF]/35' : 'border-white/[0.07] hover:border-white/[0.11]'
       }`}
     >
       {/* Header */}
@@ -223,26 +259,26 @@ export const PostCard: React.FC<PostCardProps> = ({
         <div className="flex items-center gap-3 min-w-0">
           <UserAvatar photoURL={post.authorPhotoURL} name={post.authorDisplayName} size="md" />
           <div className="min-w-0">
-            <p className="text-sm font-semibold text-[#F8FAFC] flex items-center gap-1.5 flex-wrap">
+            <p className="text-[14.5px] font-semibold text-[#F4F2EE] flex items-center gap-1.5 flex-wrap leading-tight">
               <span className="truncate">{post.authorDisplayName}</span>
               <span className="text-xs leading-none" title={getCountryLabel(post.authorCountry)}>
                 {getCountryFlag(post.authorCountry)}
               </span>
             </p>
-            <p className="text-xs text-[#7D8696] truncate">
+            <p className="text-[12px] text-[#7D8798] truncate mt-0.5">
               @{post.authorUsername} · {formatRelativeTimeVi(post.createdAt)}
             </p>
           </div>
         </div>
 
-        {isAuthor && (
-          <div className="shrink-0">
+        {isAuthor && !editing && (
+          <div className="shrink-0 flex items-center gap-1">
             {confirmDelete ? (
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => setConfirmDelete(false)}
-                  className="text-[11px] text-[#94A3B8] hover:text-white px-2 py-1 rounded border border-white/10 cursor-pointer"
+                  className="text-[11px] text-[#94A3B8] hover:text-white px-2.5 py-1 rounded-lg border border-white/10 cursor-pointer"
                 >
                   Hủy
                 </button>
@@ -250,36 +286,92 @@ export const PostCard: React.FC<PostCardProps> = ({
                   type="button"
                   onClick={handleDeletePost}
                   disabled={deleting}
-                  className="text-[11px] font-semibold text-white bg-red-600 hover:bg-red-500 px-2.5 py-1 rounded cursor-pointer disabled:opacity-50"
+                  className="text-[11px] font-semibold text-white bg-red-600 hover:bg-red-500 px-2.5 py-1 rounded-lg cursor-pointer disabled:opacity-50"
                 >
                   {deleting ? 'Xóa...' : 'Xóa'}
                 </button>
               </div>
             ) : (
-              <button
-                type="button"
-                onClick={() => setConfirmDelete(true)}
-                aria-label="Xóa bài viết"
-                className="p-1.5 rounded-lg text-[#64748B] hover:text-red-400 hover:bg-red-500/10 cursor-pointer"
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => setEditing(true)}
+                  aria-label="Chỉnh sửa bài viết"
+                  title="Chỉnh sửa bài viết"
+                  className="p-2 rounded-lg text-[#6E788A] hover:text-[#CFE4FF] hover:bg-white/[0.06] transition-colors cursor-pointer"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete(true)}
+                  aria-label="Xóa bài viết"
+                  title="Xóa bài viết"
+                  className="p-2 rounded-lg text-[#6E788A] hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </>
             )}
           </div>
         )}
       </div>
 
-      {/* Title & Body */}
-      <div className="space-y-1.5">
-        <h3 className="text-[15.5px] sm:text-base font-bold text-[#F2F0EC] leading-snug break-words">
-          {post.title}
-        </h3>
-        {post.body && (
-          <p className="text-[13.5px] text-[#CBD5E1] leading-relaxed whitespace-pre-wrap break-words">
-            {post.body}
-          </p>
-        )}
-      </div>
+      {/* Title & Body (or inline edit form) */}
+      {editing ? (
+        <form onSubmit={handleSaveEdit} className="space-y-2.5 rounded-xl bg-[#080D17] border border-white/[0.08] p-3.5">
+          <input
+            type="text"
+            value={editTitle}
+            onChange={(e) => setEditTitle(e.target.value)}
+            maxLength={140}
+            required
+            placeholder="Tiêu đề bài viết"
+            className="w-full rounded-lg bg-[#0D1320] border border-white/[0.1] focus:border-[#4092FF] focus:outline-none px-3.5 py-2 text-sm font-medium text-[#F4F2EE]"
+          />
+          <textarea
+            value={editBody}
+            onChange={(e) => setEditBody(e.target.value)}
+            rows={3}
+            maxLength={2000}
+            placeholder="Nội dung chi tiết (không bắt buộc)..."
+            className="w-full rounded-lg bg-[#0D1320] border border-white/[0.1] focus:border-[#4092FF] focus:outline-none px-3.5 py-2 text-sm text-[#D6DCE6] resize-y"
+          />
+          <div className="flex items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setEditing(false);
+                setEditTitle(post.title);
+                setEditBody(post.body);
+              }}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs text-[#94A3B8] hover:text-white border border-white/[0.1] cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+              Hủy
+            </button>
+            <button
+              type="submit"
+              disabled={editSaving || !editTitle.trim()}
+              className="ch-btn-primary inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-50"
+            >
+              {editSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+              Lưu thay đổi
+            </button>
+          </div>
+        </form>
+      ) : (
+        <div className="space-y-1.5">
+          <h3 className="text-[16px] sm:text-[17px] font-semibold text-[#F4F2EE] leading-snug tracking-[-0.01em] break-words">
+            {post.title}
+          </h3>
+          {post.body && (
+            <p className="text-[14px] text-[#CBD3DF] leading-[1.65] whitespace-pre-wrap break-words">
+              {post.body}
+            </p>
+          )}
+        </div>
+      )}
 
       {/* Repost / Shared Post preview */}
       {post.sharedPostId && post.sharedPostTitle && (

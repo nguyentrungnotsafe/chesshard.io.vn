@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Chess } from 'chess.js';
 import { Copy, Flag, Handshake, ListOrdered, MessageSquare, Send, ShieldAlert, Swords } from 'lucide-react';
 import { useApp } from '../context/AppContext';
@@ -38,6 +38,8 @@ function getFenTurn(fen: string, fallback: PieceColor): PieceColor {
 export const PlayOnlinePage: React.FC = () => {
   const { firebaseUser, profile, settings, recordCompletedGame, showToast } = useApp();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const inviteHandledRef = useRef<string | null>(null);
 
   const [timeControlId, setTimeControlId] = useState('5+0');
   const [ranked, setRanked] = useState(true);
@@ -110,6 +112,73 @@ export const PlayOnlinePage: React.FC = () => {
   // Subscribe live to active room via Firestore onSnapshot (stable across profile/settings updates)
   const activeRoomId = activeRoom?.id ?? null;
   const currentUid = firebaseUser?.uid ?? null;
+
+  // Support direct entry from Community Messenger chess invite cards (?roomId=... or ?joinCode=...)
+  useEffect(() => {
+    const paramRoomId = searchParams.get('roomId');
+    const paramJoinCode = searchParams.get('joinCode');
+    if (!firebaseUser || !profile || activeRoomId) return;
+    const key = paramRoomId ? `room:${paramRoomId}` : paramJoinCode ? `join:${paramJoinCode}` : null;
+    if (!key || inviteHandledRef.current === key) return;
+    inviteHandledRef.current = key;
+
+    const clearInviteParams = () => {
+      const next = new URLSearchParams(searchParams);
+      next.delete('roomId');
+      next.delete('joinCode');
+      setSearchParams(next, { replace: true });
+    };
+
+    if (paramRoomId) {
+      setBusy(true);
+      setErrorMsg(null);
+      const unsubOnce = subscribeToRoom(
+        paramRoomId,
+        (room) => {
+          unsubOnce();
+          setBusy(false);
+          if (!room) {
+            setErrorMsg('Phòng chơi này không còn tồn tại.');
+          } else {
+            setActiveRoom(room);
+            setWhiteClockMs(room.whiteTimeMs);
+            setBlackClockMs(room.blackTimeMs);
+          }
+          clearInviteParams();
+        },
+        () => {
+          unsubOnce();
+          setBusy(false);
+          setErrorMsg('Không thể mở phòng chơi lúc này.');
+          clearInviteParams();
+        },
+      );
+      return;
+    }
+
+    if (paramJoinCode) {
+      setBusy(true);
+      setErrorMsg(null);
+      joinRoomByCode(paramJoinCode, {
+        uid: firebaseUser.uid,
+        name: profile.displayName || profile.username,
+        rating: profile.rating,
+      })
+        .then((room) => {
+          setActiveRoom(room);
+          setWhiteClockMs(room.whiteTimeMs);
+          setBlackClockMs(room.blackTimeMs);
+          showToast('Đã vào bàn cờ cùng bạn bè!', 'success');
+        })
+        .catch((err) => {
+          setErrorMsg(err instanceof Error ? err.message : 'Không thể vào phòng chơi từ lời mời.');
+        })
+        .finally(() => {
+          setBusy(false);
+          clearInviteParams();
+        });
+    }
+  }, [activeRoomId, firebaseUser, profile, searchParams, setSearchParams, showToast]);
 
   useEffect(() => {
     if (!activeRoomId) return;
