@@ -506,13 +506,13 @@ const PostCardInner: React.FC<PostCardProps> = ({
               onChange={(e) => setShareCaption(e.target.value)}
               maxLength={140}
               placeholder="Thêm lời nhắn khi chia sẻ lại (không bắt buộc)..."
-              className="flex-1 rounded-lg bg-[#070B14] border border-[#1E293B] focus:border-[#4092FF] focus:outline-none px-3 py-2 text-xs text-[#F8FAFC]"
+              className="flex-1 min-w-0 rounded-lg bg-[#070B14] border border-[#1E293B] focus:border-[#4092FF] focus:outline-none px-3 py-2 text-[15px] sm:text-xs text-[#F8FAFC] min-h-[42px] sm:min-h-[38px]"
             />
             <button
               type="button"
               onClick={handleRepost}
               disabled={sharing}
-              className="ch-btn-primary rounded-lg px-3.5 py-2 text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+              className="ch-btn-primary rounded-lg px-3.5 py-2 min-h-[42px] sm:min-h-[38px] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               {sharing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Repeat2 className="w-3.5 h-3.5" />}
               Chia sẻ ngay
@@ -520,7 +520,7 @@ const PostCardInner: React.FC<PostCardProps> = ({
             <button
               type="button"
               onClick={handleCopyLink}
-              className="ch-btn-ghost rounded-lg px-3.5 py-2 text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              className="ch-btn-ghost rounded-lg px-3.5 py-2 min-h-[42px] sm:min-h-[38px] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Copy className="w-3.5 h-3.5" />
               Copy link

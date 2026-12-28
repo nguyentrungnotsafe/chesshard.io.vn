@@ -158,7 +158,7 @@ export const MobileLiquidTabBar: React.FC<MobileLiquidTabBarProps> = ({
 
   return (
     <nav
-      className="lg:hidden fixed inset-x-2 sm:inset-x-6 ch-bottom-float z-40 mx-auto max-w-[468px] pointer-events-none"
+      className="lg:hidden fixed left-[max(0.5rem,env(safe-area-inset-left))] right-[max(0.5rem,env(safe-area-inset-right))] sm:inset-x-6 ch-bottom-float z-40 mx-auto max-w-[468px] pointer-events-none"
       aria-label="Điều hướng di động"
     >
       <div
@@ -205,7 +205,7 @@ export const MobileLiquidTabBar: React.FC<MobileLiquidTabBarProps> = ({
                     navigate(item.to);
                   }
                 }}
-                className={`ch-liquid-tab-btn relative z-10 h-full w-full flex flex-col items-center justify-center gap-[3px] rounded-full text-[9px] sm:text-[9.5px] leading-none tracking-[0.01em] transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/45 ${
+                className={`ch-liquid-tab-btn relative z-10 h-full w-full flex flex-col items-center justify-center gap-[3px] rounded-full text-[9px] sm:text-[9.5px] leading-none tracking-[0.01em] transition-colors duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/45 ${
                   isActive ? 'text-white font-semibold' : 'text-white/75 font-medium'
                 }`}
               >

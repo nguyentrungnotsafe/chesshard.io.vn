@@ -32,17 +32,69 @@
   html {
     background-color: var(--ch-bg-main);
     color: var(--ch-text-light);
+    color-scheme: dark;
     font-family: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    overflow-x: hidden;
+    overflow-x: clip;
     letter-spacing: 0.005em;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(242, 240, 236, 0.18) transparent;
   }
 
   body {
     background-color: var(--ch-bg-main);
     color: var(--ch-text-light);
     min-height: 100vh;
-    overflow-x: hidden;
+    min-height: 100dvh;
+    overflow-x: clip;
+    overscroll-behavior-y: none;
     -webkit-tap-highlight-color: transparent;
+  }
+
+  button,
+  a,
+  [role="button"],
+  select,
+  input[type="submit"],
+  input[type="button"] {
+    touch-action: manipulation;
+  }
+
+  select option,
+  select optgroup {
+    background-color: #0d121c;
+    color: #f2f0ec;
+  }
+
+  :focus-visible {
+    outline: 2px solid rgba(64, 146, 255, 0.65);
+    outline-offset: 2px;
+  }
+
+  html::-webkit-scrollbar,
+  body::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  html::-webkit-scrollbar-track,
+  body::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  html::-webkit-scrollbar-thumb,
+  body::-webkit-scrollbar-thumb {
+    background: rgba(242, 240, 236, 0.18);
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+
+  html::-webkit-scrollbar-thumb:hover,
+  body::-webkit-scrollbar-thumb:hover {
+    background: rgba(242, 240, 236, 0.32);
+    background-clip: content-box;
   }
 
   .font-display {
@@ -171,6 +223,11 @@ input:autofill {
   }
 }
 
+.ch-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(242, 240, 236, 0.18) transparent;
+}
+
 .ch-scroll::-webkit-scrollbar {
   width: 5px;
   height: 5px;
@@ -199,6 +256,15 @@ input:autofill {
 
 .ch-bottom-float {
   bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+/* Prevent forced viewport zoom on iPhone/iPad Safari when focusing inputs */
+@supports (-webkit-touch-callout: none) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: max(16px, 1em);
+  }
 }
 
 .ch-liquid-tabbar {

@@ -152,7 +152,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ mode }) => {
   };
 
   return (
-    <div className="min-h-screen lg:h-dvh lg:overflow-hidden bg-[#06080D] text-[#F2F0EC] grid grid-cols-1 lg:grid-cols-12">
+    <div className="min-h-[100dvh] lg:h-dvh lg:overflow-hidden bg-[#06080D] text-[#F2F0EC] grid grid-cols-1 lg:grid-cols-12">
       {/* Left Atmospheric Art Panel */}
       <div className="hidden lg:flex lg:col-span-6 relative overflow-hidden border-r border-white/[0.08] bg-[#070A10]">
         <img

@@ -123,7 +123,7 @@ export const Layout: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen flex bg-[var(--ch-bg-main)] text-[var(--ch-text-light)]">
+    <div className="min-h-[100dvh] flex bg-[var(--ch-bg-main)] text-[var(--ch-text-light)]">
       {/* Desktop tailored left rail */}
       <aside
         className="hidden lg:flex lg:flex-col lg:w-[248px] lg:fixed lg:inset-y-0 lg:left-0 bg-[var(--ch-bg-nav)] border-r border-[var(--ch-border)] z-30"
@@ -203,55 +203,57 @@ export const Layout: React.FC = () => {
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0 lg:pl-[248px]">
-        {/* Refined mobile top bar */}
-        <header className="lg:hidden sticky top-0 z-30 flex items-center justify-between px-4 h-14 bg-[var(--ch-bg-nav)]/95 backdrop-blur-md border-b border-[var(--ch-border)] pt-safe">
-          <NavLink to="/" aria-label="ChessHard Trang chủ">
-            <ChessHardLogo size={26} compact />
-          </NavLink>
-          <div className="flex items-center gap-3">
-            <NavLink
-              to="/settings"
-              aria-label={labels.settings}
-              className="w-9 h-9 flex items-center justify-center text-[#929AA8] hover:text-[#F2F0EC] transition-colors"
-            >
-              <Settings className="w-[18px] h-[18px]" />
+        {/* Refined mobile top bar (preserves full 56px height below notch/Dynamic Island) */}
+        <header className="lg:hidden sticky top-0 z-30 bg-[var(--ch-bg-nav)]/95 backdrop-blur-md border-b border-[var(--ch-border)] pt-[env(safe-area-inset-top)]">
+          <div className="flex items-center justify-between h-14 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]">
+            <NavLink to="/" aria-label="ChessHard Trang chủ" className="shrink-0">
+              <ChessHardLogo size={26} compact />
             </NavLink>
-            {firebaseUser ? (
+            <div className="flex items-center gap-2.5">
               <NavLink
-                to="/profile"
-                aria-label={labels.profile}
-                className="w-8 h-8 rounded-full bg-[#131926] border border-white/15 flex items-center justify-center text-xs font-medium text-[#F2F0EC] overflow-hidden"
+                to="/settings"
+                aria-label={labels.settings}
+                className="w-10 h-10 flex items-center justify-center rounded-xl text-[#929AA8] hover:text-[#F2F0EC] transition-colors"
               >
-                {profile?.photoURL ? (
-                  <img
-                    src={resolveAvatarUrl(profile.photoURL)}
-                    alt={profile.displayName}
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  (profile?.displayName?.[0] ?? 'C').toUpperCase()
-                )}
+                <Settings className="w-[18px] h-[18px]" />
               </NavLink>
-            ) : (
-              <NavLink
-                to="/login"
-                className="text-[13px] font-medium text-[#4092FF] hover:text-[#6BB0FF] whitespace-nowrap"
-              >
-                {labels.login}
-              </NavLink>
-            )}
+              {firebaseUser ? (
+                <NavLink
+                  to="/profile"
+                  aria-label={labels.profile}
+                  className="w-9 h-9 rounded-full bg-[#131926] border border-white/15 flex items-center justify-center text-xs font-medium text-[#F2F0EC] overflow-hidden shrink-0"
+                >
+                  {profile?.photoURL ? (
+                    <img
+                      src={resolveAvatarUrl(profile.photoURL)}
+                      alt={profile.displayName}
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    (profile?.displayName?.[0] ?? 'C').toUpperCase()
+                  )}
+                </NavLink>
+              ) : (
+                <NavLink
+                  to="/login"
+                  className="text-[13px] font-medium text-[#4092FF] hover:text-[#6BB0FF] whitespace-nowrap min-h-[40px] inline-flex items-center"
+                >
+                  {labels.login}
+                </NavLink>
+              )}
+            </div>
           </div>
         </header>
 
         {!isOnline && (
-          <div className="bg-[#1B160C] border-b border-[#E0B354]/25 px-4 sm:px-8 py-2 text-xs text-[#E8C97F] flex items-center gap-2">
+          <div className="bg-[#1B160C] border-b border-[#E0B354]/25 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:px-8 py-2 text-xs text-[#E8C97F] flex items-center gap-2">
             <WifiOff className="w-3.5 h-3.5 shrink-0" />
             <span>{labels.offlineBanner}</span>
           </div>
         )}
 
-        <main className="flex-1 w-full max-w-[1280px] mx-auto px-4 sm:px-8 lg:px-10 py-6 sm:py-7 lg:py-5 pb-28 lg:pb-6 min-w-0">
+        <main className="flex-1 w-full max-w-[1280px] mx-auto pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:px-8 lg:px-10 pt-5 sm:pt-7 lg:py-5 pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:pb-6 min-w-0">
           <div key={location.pathname} className="ch-page-enter">
             <Outlet />
           </div>
@@ -276,7 +278,7 @@ export const Layout: React.FC = () => {
         <div
           role="status"
           aria-live="polite"
-          className={`fixed bottom-24 lg:bottom-6 right-5 z-50 max-w-sm rounded-[6px] px-4 py-3 text-[13px] border bg-[#0C1018]/95 backdrop-blur-md shadow-2xl ${
+          className={`fixed bottom-[calc(5.75rem+env(safe-area-inset-bottom))] lg:bottom-6 right-[max(1rem,env(safe-area-inset-right))] z-50 max-w-[calc(100vw-2rem)] sm:max-w-sm rounded-[6px] px-4 py-3 text-[13px] border bg-[#0C1018]/95 backdrop-blur-md shadow-2xl ${
             toast.type === 'success'
               ? 'border-[#34D399]/35 text-[#A7F3D0]'
               : toast.type === 'error'

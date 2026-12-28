@@ -834,13 +834,13 @@ export const PlayOnlinePage: React.FC = () => {
                     onChange={(e) => setChatInput(e.target.value)}
                     maxLength={500}
                     placeholder="Nhắn tin cho đối thủ…"
-                    className="flex-1 min-w-0 bg-[#0F172A] border border-white/[0.1] rounded-lg px-2.5 py-1.5 text-xs text-[#F2F0EC] placeholder-[#64748B] focus:outline-none focus:border-[#4092FF]"
+                    className="flex-1 min-w-0 bg-[#0F172A] border border-white/[0.1] rounded-lg px-3 py-2 text-[15px] sm:text-xs text-[#F2F0EC] placeholder-[#64748B] focus:outline-none focus:border-[#4092FF] min-h-[40px] sm:min-h-[34px]"
                   />
                   <button
                     type="submit"
                     disabled={sendingChat || !chatInput.trim()}
                     aria-label="Gửi tin nhắn"
-                    className="p-2 rounded-lg bg-[#1D72F3] text-white hover:bg-[#3B82F6] disabled:opacity-40 transition-colors cursor-pointer shrink-0"
+                    className="min-w-[40px] min-h-[40px] sm:min-w-[34px] sm:min-h-[34px] flex items-center justify-center rounded-lg bg-[#1D72F3] text-white hover:bg-[#3B82F6] disabled:opacity-40 transition-colors cursor-pointer shrink-0"
                   >
                     <Send className="w-3.5 h-3.5" />
                   </button>

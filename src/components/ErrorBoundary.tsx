@@ -15,7 +15,7 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-[#05070D] text-[#F8FAFC] flex items-center justify-center p-6">
+        <div className="min-h-[100dvh] bg-[#05070D] text-[#F8FAFC] flex items-center justify-center p-6">
           <div className="ch-card max-w-md w-full p-8 text-center space-y-4">
             <h1 className="text-xl font-bold">Đã xảy ra lỗi hiển thị</h1>
             <p className="text-sm text-[#94A3B8]">
