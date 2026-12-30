@@ -1,24 +1,75 @@
 # ChessHard — Think Deeper. Play Harder.
 
-Nền tảng cờ vua trực tuyến hiệu năng cao với phong cách đen – xanh điện (`#05070D` / `#0066FF`), hỗ trợ **Stockfish 19 WebAssembly**, chế độ thử thách **CHESSHARD EXTREME 4000+**, đồng bộ **Firebase**, phân tích hậu kỳ chuyên sâu và giải thích nước đi tiếng Việt (**ChessHard AI Coach**).
+Nền tảng cờ vua trực tuyến hiệu năng cao với giao diện tối – xanh điện (`#05070D` / `#0066FF`), tích hợp **Stockfish 19 WebAssembly**, thử thách **CHESSHARD EXTREME 4000+**, cộng đồng kỳ thủ, kết bạn – nhắn tin, phân tích ván đấu tiếng Việt (**HLV Trung**) và đầy đủ ứng dụng cho **Web, Android (APK toàn màn hình)** và **Windows 7 / 10 / 11 (.exe)**.
+
+🌐 **Trang web chính thức:** [https://nguyentrungnotsafe.github.io/chesshard.io.vn/](https://nguyentrungnotsafe.github.io/chesshard.io.vn/)
+
+---
 
 ## Tính năng chính
-- **Stockfish 19 thật** chạy trong Web Worker (`public/engine/stockfish-19-lite-single.js` + `.wasm`, dự phòng `stockfish-19-asm.js`).
-- **16 cấp độ AI**, từ Cấp 1 (Mới bắt đầu) đến Cấp 16 **CHESSHARD EXTREME 4000+** (Stockfish mở khóa toàn sức không giới hạn Skill Level/UCI_Elo).
-- **Chế độ chơi đa dạng**: Đấu với máy, Đấu trực tuyến theo phòng/ghép trận, Đấu 2 người tại máy.
-- **Xác thực & Hồ sơ Firebase**: Đăng nhập Google, Đăng nhập/Đăng ký Email & mật khẩu, tách dữ liệu riêng tư (`users/{uid}`) và công khai (`publicProfiles/{uid}`).
-- **Bảng xếp hạng Top 10 thời gian thực**: Tổng thể, Bullet, Blitz, Rapid (yêu cầu ≥ 5 ván xếp hạng; không dùng dữ liệu giả).
-- **Phân tích hậu kỳ toàn diện**: Đánh giá từng nước đi, ACPL, độ chính xác ước tính, biểu đồ lợi thế Recharts tương tác, mũi tên nước tốt nhất/sai lầm và giải thích tiếng Việt qua **ChessHard AI Coach** (API server-side `/api/coach` với bộ quy tắc Stockfish dự phòng).
-- **PWA cài đặt được**: Hỗ trợ cài đặt trên Android, iOS, Desktop và chơi ngoại tuyến với Stockfish.
 
-## Cài đặt & chạy cục bộ
+- **Stockfish 19 thật chạy trực tiếp trên thiết bị** (`public/engine/stockfish-19-lite-single.js` + `.wasm`, dự phòng `stockfish-19-asm.js`).
+- **16 cấp độ AI**: từ Cấp 1 (Mới bắt đầu) đến Cấp 16 **CHESSHARD EXTREME 4000+** (mở khóa toàn sức Stockfish).
+- **Chế độ chơi đa dạng**: Đấu với máy, Đấu trực tuyến theo phòng / ghép trận nhanh, Đấu 2 người tại máy.
+- **Cộng đồng kỳ thủ**: 3 mục rõ ràng (`Đề xuất`, `Bài bạn bè`, `Bài của mình`), đăng bài kèm **nhiều ảnh**, thích, bình luận và chia sẻ mượt mà trên mọi thiết bị.
+- **Kết bạn & Nhắn tin gọn gàng**: nút biểu tượng **Kết bạn & Nhắn tin** ở góc trái trên và biểu tượng **Thông báo** ở góc phải trên.
+- **Tài khoản & Đồng bộ đám mây**: đăng nhập Google hoặc Email & mật khẩu, tự động đồng bộ lịch sử ván đấu, hồ sơ và cài đặt cá nhân trên mọi thiết bị.
+- **Bảng xếp hạng trực tiếp**: Tổng thể, Bullet, Blitz, Rapid (tối thiểu 5 ván xếp hạng; chỉ hiển thị dữ liệu thật).
+- **Phân tích hậu kỳ chuyên sâu**: đánh giá từng nước đi, ACPL, độ chính xác ước tính, biểu đồ lợi thế tương tác, mũi tên nước tốt nhất/sai lầm và giải thích tiếng Việt qua **HLV Trung**.
+- **Tối ưu đa thiết bị**: giao diện thích ứng mượt cho **iPhone** (hỗ trợ tai thỏ/Dynamic Island, không tự phóng to ô nhập), **Android** và **Windows**, hỗ trợ cài đặt PWA.
+
+---
+
+## Tải & sử dụng trên mọi nền tảng
+
+### 1. Web & PWA (iPhone, Android, Windows, macOS)
+Mở trực tiếp [https://nguyentrungnotsafe.github.io/chesshard.io.vn/](https://nguyentrungnotsafe.github.io/chesshard.io.vn/) trên trình duyệt và chọn **Thêm vào màn hình chính** / **Cài đặt ứng dụng** nếu muốn dùng như app.
+
+### 2. Ứng dụng Android — `ChessHard.apk` (Toàn màn hình 100%)
+- Chạy **toàn màn hình như app gốc** (không thanh địa chỉ Chrome), thanh trạng thái/điều hướng màu tối `#05070D`.
+- Hỗ trợ chọn nhiều ảnh đăng bài, nút Back trong app, màn hình mất mạng và tự động cập nhật theo bản web.
+- Tải qua GitHub: **Actions → Build Android APK → Artifacts → `ChessHard-Android-APK`**.
+- Xem hướng dẫn chi tiết tại **[ANDROID_APK.md](./ANDROID_APK.md)**.
+
+### 3. Ứng dụng Windows — `.exe` (Windows 7 SP1, 10, 11)
+- Đóng gói độc lập trên nền **Electron 22.3.27** (không cần cài thêm WebView2 hay runtime phụ).
+- Xuất ra 2 bản: **`ChessHard-Setup-...exe`** (bộ cài đặt có icon Desktop/Start Menu) và **`ChessHard-Portable-...exe`** (bấm đúp chạy ngay không cần cài).
+- Hỗ trợ mặc định **`x64`** và tùy chọn **`ia32` / `both`** cho **Windows 7 32-bit**.
+- Tải qua GitHub: **Actions → Build Windows EXE (Win 7/10/11) → Artifacts → `ChessHard-Windows-EXE`**.
+- Xem hướng dẫn chi tiết tại **[WINDOWS_EXE.md](./WINDOWS_EXE.md)**.
+
+> **Lưu ý đăng nhập trên APK Android & App Windows:** vui lòng dùng **Email & mật khẩu** nếu Google hạn chế cửa sổ đăng nhập Google trong ứng dụng gốc (tài khoản Google có thể cài mật khẩu một lần tại mục **Hồ sơ → Cài mật khẩu** trên trình duyệt).
+
+---
+
+## Cấu trúc dự án
+
+```text
+chesshard.io.vn/
+├── src/                        # Mã nguồn web (React + TypeScript + Tailwind CSS)
+├── public/engine/              # Stockfish 19 Lite WASM & ASM.js (+ giấy phép GPL-3.0)
+├── android/                    # Dự án Android gốc toàn màn hình (build ra ChessHard.apk)
+├── desktop/                    # Dự án Windows Electron 22 (build ra Setup & Portable .exe)
+│   └── resources/              # Biểu tượng ChessHard (.ico đa kích thước & .png)
+├── .github/workflows/
+│   ├── deploy-pages.yml        # Tự động build & triển khai web lên GitHub Pages
+│   ├── build-android-apk.yml   # Tự động build ChessHard.apk
+│   └── build-windows-exe.yml   # Tự động build ChessHard Setup & Portable .exe
+├── ANDROID_APK.md              # Hướng dẫn chi tiết bản Android APK
+├── WINDOWS_EXE.md              # Hướng dẫn chi tiết bản Windows EXE
+└── README.md                   # Tổng quan dự án
+```
+
+---
+
+## Chạy cục bộ & Phát triển
 
 ```bash
 npm install
 npm run dev
 ```
 
-Mở `http://localhost:3000`.
+Mở trình duyệt tại `http://localhost:3000`.
 
 ### Kiểm thử & Build production
 
@@ -29,25 +80,12 @@ npm run build
 npm start
 ```
 
-## Cấu hình bên ngoài cần lưu ý
+### Biến môi trường (`.env`)
+- `GEMINI_API_KEY`: khóa dùng ở phía server (`server.ts`, route `/api/coach`) cho tính năng giải thích nước đi tiếng Việt. Không bao giờ đưa khóa này xuống trình duyệt.
+- `APP_URL`: địa chỉ triển khai ứng dụng.
 
-1. **Biến môi trường (`.env`)**
-   - `GEMINI_API_KEY`: dùng ở phía server (`server.ts`, route `/api/coach`) cho giải thích nước đi tiếng Việt. Không bao giờ đưa khóa này xuống trình duyệt.
-   - `APP_URL`: URL triển khai ứng dụng.
+---
 
-2. **Bật đăng nhập Email/Mật khẩu trên Firebase Console**
-   - Đăng nhập Google đã hoạt động sẵn sau khi cấp phát Firebase.
-   - Để dùng **Đăng nhập / Đăng ký bằng Email & mật khẩu**, vui lòng bật **Authentication → Sign-in method → Email/Password** trong Firebase Console của dự án.
+## Giấy phép Stockfish 19 (GPL-3.0)
 
-3. **Triển khai Cloud Functions cho ELO & Bảng xếp hạng có thẩm quyền (Blaze plan)**
-   - Quy tắc `firestore.rules` khóa ghi trực tiếp từ client lên `leaderboards/*`, `ratingHistory/*`, `achievements/*` và các trường ELO/thắng/hòa/thua trong `publicProfiles/*` nhằm chống gian lận.
-   - Mã nguồn Cloud Functions đã được cung cấp sẵn tại `functions/index.js` (`finalizeRankedMatch`, `submitOnlineMove`, `resolveUsernameForLogin`).
-   - Khi nâng cấp dự án Firebase lên gói Blaze, triển khai bằng:
-     ```bash
-     cd functions && npm install
-     firebase deploy --only functions
-     ```
-
-4. **Bản quyền Stockfish 19 (GPL-3.0)**
-   - Engine Stockfish 19 Lite WASM và ASM.js được đặt tại `public/engine/` kèm giấy phép đầy đủ tại `public/engine/STOCKFISH_LICENSE_GPL3.txt`.
-   - Ứng dụng sử dụng bản `stockfish-19-lite-single` (~1.8 MB) để hoạt động mượt mà mà không cần COOP/COEP headers (giữ tương thích `signInWithPopup`). Nếu tự host với header `Cross-Origin-Opener-Policy`/`Cross-Origin-Embedder-Policy`, bạn có thể thay bằng bản đầy đủ đa luồng của Stockfish 19.
+Engine Stockfish 19 Lite WASM và ASM.js được đặt tại `public/engine/` kèm toàn văn giấy phép tại `public/engine/STOCKFISH_LICENSE_GPL3.txt`. Bản `stockfish-19-lite-single` (~1.8 MB) giúp chạy mượt mà ngay trên trình duyệt, điện thoại và máy tính Windows mà không yêu cầu header đặc biệt.

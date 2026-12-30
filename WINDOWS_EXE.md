@@ -1,6 +1,8 @@
 # Hướng dẫn build & cài đặt ChessHard (.exe) cho Windows 7, 10, 11
 
-Thư mục `desktop/` đóng gói ChessHard thành ứng dụng máy tính Windows gốc bằng **Electron 22.3.27** — phiên bản hỗ trợ đầy đủ **Windows 7 SP1, Windows 10 và Windows 11** mà không cần cài thêm WebView2 hay runtime phụ nào.
+← Quay lại **[README.md](./README.md)** · Web chính thức: [chesshard.io.vn](https://nguyentrungnotsafe.github.io/chesshard.io.vn/)
+
+Thư mục `desktop/` (biểu tượng lưu tại `desktop/resources/`) đóng gói ChessHard thành ứng dụng máy tính Windows gốc bằng **Electron 22.3.27** — phiên bản hỗ trợ đầy đủ **Windows 7 SP1, Windows 10 và Windows 11** mà không cần cài thêm WebView2 hay runtime phụ nào.
 
 ## Hai file `.exe` được xuất ra
 1. **`ChessHard-Setup-1.0.0-x64.exe`** — Bộ cài đặt tiêu chuẩn (tạo biểu tượng ngoài Desktop và trong Start Menu, có trình gỡ cài đặt sạch sẽ, không yêu cầu quyền Admin nếu không cần).

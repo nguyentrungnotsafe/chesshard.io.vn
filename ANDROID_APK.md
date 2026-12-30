@@ -1,5 +1,7 @@
 # Hướng dẫn build & cài đặt APK Android toàn màn hình — ChessHard
 
+← Quay lại **[README.md](./README.md)** · Web chính thức: [chesshard.io.vn](https://nguyentrungnotsafe.github.io/chesshard.io.vn/)
+
 Dự án Android trong thư mục `android/` chạy **toàn màn hình 100% như ứng dụng gốc** (không còn thanh địa chỉ Chrome, không nút `×`, không thanh chia sẻ hay menu trình duyệt).
 
 ## Tính năng có sẵn trong bản APK toàn màn hình
