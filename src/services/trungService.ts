@@ -30,6 +30,8 @@ export interface TrungTtsResponse {
   audioBase64: string;
   mimeType: string;
   voice: MaleVoiceId;
+  provider?: 'azure_official' | 'azure_edge_open';
+  azureVoice?: string;
 }
 
 export const ARROW_ROLE_COLORS: Record<TrungArrowRole, string> = {
@@ -51,6 +53,8 @@ export function toBoardArrows(arrows: TrungArrow[] | undefined): BoardArrow[] {
 export interface TrungHealthStatus {
   coachTrungAvailable: boolean;
   coachTtsAvailable: boolean;
+  coachTtsProvider?: 'azure_official' | 'azure_edge_open';
+  coachTtsVoice?: string;
   geminiCreditsDepleted: boolean;
   staticHost?: boolean;
 }
@@ -96,6 +100,8 @@ export async function fetchTrungHealth(): Promise<TrungHealthStatus> {
     return {
       coachTrungAvailable: Boolean(data.coachTrungAvailable),
       coachTtsAvailable: Boolean(data.coachTtsAvailable),
+      coachTtsProvider: data.coachTtsProvider,
+      coachTtsVoice: data.coachTtsVoice,
       geminiCreditsDepleted: Boolean(data.geminiCreditsDepleted),
       staticHost: false,
     };
@@ -171,7 +177,10 @@ export async function requestTrungTts(
   signal?: AbortSignal,
 ): Promise<TrungTtsResponse> {
   if (isKnownStaticHost()) {
-    throw new TrungApiError('Chế độ web tĩnh — đang dùng giọng trình duyệt.', 'STATIC_HOST');
+    throw new TrungApiError(
+      'Giọng nói Microsoft Azure AI Speech cần kết nối qua máy chủ ChessHard.',
+      'STATIC_HOST',
+    );
   }
 
   let res: Response;
@@ -184,11 +193,17 @@ export async function requestTrungTts(
     });
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') throw err;
-    throw new TrungApiError('Chế độ web tĩnh — đang dùng giọng trình duyệt.', 'STATIC_HOST');
+    throw new TrungApiError(
+      'Không kết nối được máy chủ giọng nói Microsoft Azure AI Speech.',
+      'STATIC_HOST',
+    );
   }
 
   if (res.status === 404 || res.status === 405 || !isJsonResponse(res)) {
-    throw new TrungApiError('Chế độ web tĩnh — đang dùng giọng trình duyệt.', 'STATIC_HOST');
+    throw new TrungApiError(
+      'Giọng nói Microsoft Azure AI Speech cần kết nối qua máy chủ ChessHard.',
+      'STATIC_HOST',
+    );
   }
 
   const data = (await res.json().catch(() => ({}))) as Partial<TrungTtsResponse> & {
@@ -198,20 +213,28 @@ export async function requestTrungTts(
   };
   if (!res.ok || data.ok === false) {
     if (!data.error && !data.code) {
-      throw new TrungApiError('Chế độ web tĩnh — đang dùng giọng trình duyệt.', 'STATIC_HOST');
+      throw new TrungApiError(
+        'Chưa tạo được giọng nói Microsoft Azure AI Speech. Vui lòng thử lại.',
+        'AZURE_TTS_ERROR',
+      );
     }
     throw new TrungApiError(
-      data.error || 'Chưa tạo được giọng máy chủ — đang dùng giọng trình duyệt.',
-      data.code || (res.status === 402 ? 'CREDITS_DEPLETED' : 'UPSTREAM_ERROR'),
+      data.error || 'Chưa tạo được giọng nói Microsoft Azure AI Speech. Vui lòng thử lại.',
+      data.code || 'AZURE_TTS_ERROR',
     );
   }
   if (!data.audioBase64) {
-    throw new TrungApiError('Chưa nhận được âm thanh — đang dùng giọng trình duyệt.', 'STATIC_HOST');
+    throw new TrungApiError(
+      'Chưa nhận được âm thanh từ Microsoft Azure AI Speech.',
+      'AZURE_TTS_ERROR',
+    );
   }
   return {
     audioBase64: data.audioBase64,
-    mimeType: data.mimeType || 'audio/wav',
+    mimeType: data.mimeType || 'audio/mpeg',
     voice: (data.voice as MaleVoiceId) || 'Charon',
+    provider: data.provider,
+    azureVoice: data.azureVoice,
   };
 }
 

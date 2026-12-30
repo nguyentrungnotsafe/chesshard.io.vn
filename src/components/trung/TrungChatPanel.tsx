@@ -89,7 +89,7 @@ export const TrungChatPanel: React.FC<TrungChatPanelProps> = ({
                         : msg.source === 'lesson'
                         ? 'Bài học thực hành'
                         : 'Stockfish 19 cục bộ'}
-                      {isThisActive && voiceState.voiceSource === 'browser' && ' · Giọng trình duyệt'}
+                      {isThisActive && voiceState.voiceSource === 'azure' && ' · Azure AI Speech'}
                     </span>
 
                     <div className="flex items-center gap-2">

@@ -1048,11 +1048,9 @@ export const CoachTrungPage: React.FC = () => {
 
   const progressPercent = Math.round((completedLessons.length / TRUNG_LESSONS.length) * 100);
   const isGeminiUnavailable = geminiChatUnavailable || voice.geminiUnavailable;
-  const voiceModeLabel = isGeminiUnavailable
-    ? voice.hasBrowserViVoice
-      ? 'Giọng trình duyệt'
-      : 'Chỉ hiện văn bản'
-    : 'Giọng nam tiếng Việt';
+  const voiceModeLabel = voice.ttsUnavailable
+    ? 'Chỉ hiện văn bản'
+    : 'Azure AI Speech · NamMinh';
 
   return (
     <div className="space-y-4 lg:space-y-3">

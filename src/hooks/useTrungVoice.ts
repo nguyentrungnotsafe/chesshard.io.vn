@@ -7,8 +7,8 @@ export interface TrungVoiceState {
   autoSpeak: boolean;
   rate: number;
   voice: MaleVoiceId;
-  voiceSource: 'gemini' | 'browser' | null;
-  hasBrowserViVoice: boolean;
+  voiceSource: 'azure' | null;
+  ttsUnavailable: boolean;
   geminiUnavailable: boolean;
   notice: string | null;
   error: string | null;
@@ -24,8 +24,8 @@ export interface TrungVoiceState {
 }
 
 const PREFS_KEY = 'ch_trung_voice_prefs';
-const DEFAULT_UNAVAILABLE_NOTICE =
-  'Tín dụng Gemini API đã hết (402). Đang dùng chế độ dự phòng cục bộ — bạn có thể nạp thêm tại AI Studio Billing hoặc Settings > Secrets.';
+const STATIC_HOST_TTS_NOTICE =
+  'Giọng nói Microsoft Azure AI Speech cần kết nối qua máy chủ ChessHard.';
 
 function loadPrefs(): { autoSpeak: boolean; rate: number; voice: MaleVoiceId } {
   try {
@@ -59,26 +59,8 @@ function base64ToBlobUrl(base64: string, mimeType: string): string {
   for (let i = 0; i < binary.length; i++) {
     bytes[i] = binary.charCodeAt(i);
   }
-  const blob = new Blob([bytes], { type: mimeType || 'audio/wav' });
+  const blob = new Blob([bytes], { type: mimeType || 'audio/mpeg' });
   return URL.createObjectURL(blob);
-}
-
-function pickVietnameseMaleVoice(): SpeechSynthesisVoice | null {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
-  const voices = window.speechSynthesis.getVoices();
-  if (!voices.length) return null;
-  const viVoices = voices.filter((v) => /^vi\b|vietnam/i.test(`${v.lang} ${v.name}`));
-  if (viVoices.length === 0) return null;
-  const preferredMale = viVoices.find((v) =>
-    /namminh|minh|hoang|nam\b|male/i.test(v.name),
-  );
-  return preferredMale ?? viVoices[0];
-}
-
-function pitchForVoiceId(voice: MaleVoiceId): number {
-  if (voice === 'Fenrir') return 0.86;
-  if (voice === 'Puck') return 0.98;
-  return 0.91; // Charon — warm calm male tone
 }
 
 export function useTrungVoice(): TrungVoiceState {
@@ -86,10 +68,8 @@ export function useTrungVoice(): TrungVoiceState {
   const [autoSpeak, setAutoSpeakState] = useState(initial.autoSpeak);
   const [rate, setRateState] = useState(initial.rate);
   const [voice, setVoiceState] = useState<MaleVoiceId>(initial.voice);
-  const [voiceSource, setVoiceSource] = useState<'gemini' | 'browser' | null>(null);
-  const [hasBrowserViVoice, setHasBrowserViVoice] = useState<boolean>(() =>
-    Boolean(pickVietnameseMaleVoice()),
-  );
+  const [voiceSource, setVoiceSource] = useState<'azure' | null>(null);
+  const [ttsUnavailable, setTtsUnavailable] = useState(() => isKnownStaticHost());
   const [geminiUnavailable, setGeminiUnavailable] = useState(() => isKnownStaticHost());
   const [notice, setNotice] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -101,8 +81,7 @@ export function useTrungVoice(): TrungVoiceState {
   const cacheRef = useRef<Map<string, string>>(new Map());
   const requestSeqRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
-  const geminiUnavailableRef = useRef(isKnownStaticHost());
-  const pendingRetryRef = useRef(false);
+  const ttsUnavailableRef = useRef(isKnownStaticHost());
 
   const stop = useCallback(() => {
     requestSeqRef.current += 1;
@@ -112,94 +91,10 @@ export function useTrungVoice(): TrungVoiceState {
       audioRef.current.pause();
       audioRef.current.currentTime = 0;
     }
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      try {
-        window.speechSynthesis.cancel();
-      } catch {
-        // ignore cancel issues
-      }
-    }
     setIsLoading(false);
     setIsSpeaking(false);
     setActiveText(null);
   }, []);
-
-  const speakWithBrowser = useCallback(
-    (
-      text: string,
-      seq: number,
-      selectedVoice: MaleVoiceId,
-      selectedRate: number,
-      explicitTrigger = false,
-    ) => {
-      if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-        setIsLoading(false);
-        setIsSpeaking(false);
-        setActiveText(null);
-        setVoiceSource(null);
-        if (explicitTrigger) {
-          setError('Trình duyệt không hỗ trợ đọc giọng nói dự phòng.');
-        }
-        return;
-      }
-
-      const viVoice = pickVietnameseMaleVoice();
-      setHasBrowserViVoice(Boolean(viVoice));
-      if (!viVoice) {
-        setIsLoading(false);
-        setIsSpeaking(false);
-        setActiveText(null);
-        setVoiceSource(null);
-        if (explicitTrigger) {
-          setError('Thiết bị này chưa cài giọng tiếng Việt để đọc dự phòng.');
-        }
-        return;
-      }
-
-      try {
-        window.speechSynthesis.cancel();
-        const utter = new SpeechSynthesisUtterance(text);
-        utter.lang = viVoice.lang || 'vi-VN';
-        utter.voice = viVoice;
-        utter.rate = selectedRate;
-        utter.pitch = pitchForVoiceId(selectedVoice);
-
-        utter.onstart = () => {
-          if (seq === requestSeqRef.current) {
-            setIsLoading(false);
-            setIsSpeaking(true);
-            setVoiceSource('browser');
-            setActiveText(text);
-          }
-        };
-        utter.onend = () => {
-          if (seq === requestSeqRef.current) {
-            setIsSpeaking(false);
-            setActiveText(null);
-          }
-        };
-        utter.onerror = (evt) => {
-          if (seq === requestSeqRef.current && evt.error !== 'interrupted' && evt.error !== 'canceled') {
-            setIsSpeaking(false);
-            setActiveText(null);
-          }
-        };
-
-        setIsLoading(false);
-        setIsSpeaking(true);
-        setVoiceSource('browser');
-        setActiveText(text);
-        window.speechSynthesis.speak(utter);
-      } catch {
-        if (seq === requestSeqRef.current) {
-          setIsLoading(false);
-          setIsSpeaking(false);
-          setActiveText(null);
-        }
-      }
-    },
-    [],
-  );
 
   const setAutoSpeak = useCallback(
     (val: boolean) => {
@@ -229,17 +124,13 @@ export function useTrungVoice(): TrungVoiceState {
     [autoSpeak, rate],
   );
 
+  // Kept independent from Azure AI Speech so chat fallback never disables Coach Trung's voice
   const markGeminiUnavailable = useCallback((reason?: string) => {
-    geminiUnavailableRef.current = true;
-    pendingRetryRef.current = false;
     setGeminiUnavailable(true);
-    setNotice(reason || DEFAULT_UNAVAILABLE_NOTICE);
-    setError(null);
+    if (reason) setNotice(reason);
   }, []);
 
   const retryGemini = useCallback(() => {
-    geminiUnavailableRef.current = false;
-    pendingRetryRef.current = true;
     setGeminiUnavailable(false);
     setNotice(null);
     setError(null);
@@ -255,21 +146,13 @@ export function useTrungVoice(): TrungVoiceState {
       setError(null);
       const seq = requestSeqRef.current;
 
-      const shouldRetry = Boolean(opts?.retryGemini || pendingRetryRef.current);
-      if (opts?.retryGemini) {
-        geminiUnavailableRef.current = false;
-        pendingRetryRef.current = false;
-        setGeminiUnavailable(false);
-        setNotice(null);
-      }
-
-      // Skip Gemini TTS call cleanly while known unavailable (prevents repeated 402 logs/errors)
-      if (geminiUnavailableRef.current) {
-        speakWithBrowser(clean, seq, voice, rate, Boolean(opts?.force));
+      if (ttsUnavailableRef.current) {
+        if (opts?.force) {
+          setError(STATIC_HOST_TTS_NOTICE);
+        }
         return;
       }
 
-      pendingRetryRef.current = false;
       const cacheKey = `${voice}|${clean}`;
 
       try {
@@ -280,12 +163,12 @@ export function useTrungVoice(): TrungVoiceState {
           const controller = new AbortController();
           abortRef.current = controller;
           const res = await requestTrungTts(
-            { text: clean, voice, retry: shouldRetry },
+            { text: clean, voice },
             controller.signal,
           );
           if (seq !== requestSeqRef.current) return;
           blobUrl = base64ToBlobUrl(res.audioBase64, res.mimeType);
-          if (cacheRef.current.size >= 25) {
+          if (cacheRef.current.size >= 40) {
             const firstKey = cacheRef.current.keys().next().value;
             if (firstKey) {
               const oldUrl = cacheRef.current.get(firstKey);
@@ -298,8 +181,7 @@ export function useTrungVoice(): TrungVoiceState {
 
         if (seq !== requestSeqRef.current) return;
         setIsLoading(false);
-        setVoiceSource('gemini');
-        setNotice(null);
+        setVoiceSource('azure');
 
         const audio = audioRef.current ?? new Audio();
         audioRef.current = audio;
@@ -315,7 +197,7 @@ export function useTrungVoice(): TrungVoiceState {
           if (seq === requestSeqRef.current) {
             setIsSpeaking(false);
             setActiveText(null);
-            setError('Không thể phát âm thanh trên trình duyệt.');
+            setError('Không thể phát âm thanh trên thiết bị này.');
           }
         };
 
@@ -326,44 +208,36 @@ export function useTrungVoice(): TrungVoiceState {
         if (seq !== requestSeqRef.current) return;
         if (err instanceof DOMException && err.name === 'AbortError') return;
 
-        if (
-          err instanceof TrungApiError &&
-          (err.code === 'CREDITS_DEPLETED' ||
-            err.code === 'AUTH_ERROR' ||
-            err.code === 'STATIC_HOST')
-        ) {
-          geminiUnavailableRef.current = true;
-          setGeminiUnavailable(true);
-          setNotice(err.message);
-          speakWithBrowser(clean, seq, voice, rate, Boolean(opts?.force));
+        if (err instanceof TrungApiError && err.code === 'STATIC_HOST') {
+          ttsUnavailableRef.current = true;
+          setTtsUnavailable(true);
+          setIsLoading(false);
+          setIsSpeaking(false);
+          setActiveText(null);
+          setVoiceSource(null);
+          if (opts?.force) {
+            setError(err.message);
+          }
           return;
         }
 
         setIsLoading(false);
         setIsSpeaking(false);
         setActiveText(null);
+        setVoiceSource(null);
         if (err instanceof DOMException && err.name === 'NotAllowedError') {
-          setError('Trình duyệt tạm chặn tự động phát. Bạn bấm nút "Nghe" để bật giọng Trung.');
-        } else {
-          setError(err instanceof Error ? err.message : 'Không thể tạo giọng nói cho HLV Trung.');
+          setError('Trình duyệt tạm chặn tự động phát. Bạn bấm nút "Nghe" để bật giọng HLV Trung.');
+        } else if (opts?.force) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : 'Không thể tạo giọng nói Microsoft Azure AI Speech.',
+          );
         }
       }
     },
-    [autoSpeak, rate, speakWithBrowser, stop, voice],
+    [autoSpeak, rate, stop, voice],
   );
-
-  // Track async browser speechSynthesis voice list loading
-  useEffect(() => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    const syncVoices = () => {
-      setHasBrowserViVoice(Boolean(pickVietnameseMaleVoice()));
-    };
-    syncVoices();
-    window.speechSynthesis.addEventListener?.('voiceschanged', syncVoices);
-    return () => {
-      window.speechSynthesis.removeEventListener?.('voiceschanged', syncVoices);
-    };
-  }, []);
 
   useEffect(() => {
     const cache = cacheRef.current;
@@ -372,13 +246,6 @@ export function useTrungVoice(): TrungVoiceState {
       if (audioRef.current) {
         audioRef.current.pause();
         audioRef.current = null;
-      }
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        try {
-          window.speechSynthesis.cancel();
-        } catch {
-          // ignore
-        }
       }
       for (const url of cache.values()) {
         URL.revokeObjectURL(url);
@@ -394,7 +261,7 @@ export function useTrungVoice(): TrungVoiceState {
     rate,
     voice,
     voiceSource,
-    hasBrowserViVoice,
+    ttsUnavailable,
     geminiUnavailable,
     notice,
     error,

@@ -3,6 +3,7 @@ import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI } from '@google/genai';
+import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
 import { calculateEloUpdate } from './src/utils/elo.js';
 import { generateRuleBasedVietnameseExplanation, type CoachContext } from './src/utils/coach.js';
 import { formatScore } from './src/utils/analysis.js';
@@ -32,9 +33,143 @@ const audioAi =
       })
     : null;
 
+// Optional official Microsoft Azure AI Speech REST credentials (keeps open-source Edge Neural TTS active if unset)
+const azureSpeechKey = process.env.AZURE_SPEECH_KEY?.trim() || '';
+const azureSpeechRegion = process.env.AZURE_SPEECH_REGION?.trim() || '';
+const hasAzureOfficial = Boolean(azureSpeechKey && azureSpeechRegion);
+const AZURE_VOICE_NAME = 'vi-VN-NamMinhNeural';
+
+const AZURE_VOICE_PRESETS: Record<string, { pitch: string; rate: string }> = {
+  Charon: { pitch: '-4Hz', rate: '+0%' },
+  Fenrir: { pitch: '-8Hz', rate: '-4%' },
+  Puck: { pitch: '+4Hz', rate: '+4%' },
+};
+
 const SQUARE_RE = /^[a-h][1-8]$/;
 const ALLOWED_MALE_VOICES = new Set(['Charon', 'Fenrir', 'Puck']);
 const ALLOWED_ARROW_ROLES = new Set(['best', 'threat', 'plan', 'blunder']);
+
+function escapeXml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+function buildAzureSsml(text: string, presetKey: string, useProsody: boolean): string {
+  const escaped = escapeXml(text);
+  const preset = AZURE_VOICE_PRESETS[presetKey] ?? AZURE_VOICE_PRESETS.Charon;
+  const inner = useProsody
+    ? `<prosody pitch="${preset.pitch}" rate="${preset.rate}" volume="+0%">${escaped}</prosody>`
+    : escaped;
+  return `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="vi-VN"><voice name="${AZURE_VOICE_NAME}">${inner}</voice></speak>`;
+}
+
+const azureTtsCache = new Map<string, Buffer>();
+const AZURE_CACHE_MAX = 80;
+let edgeTtsQueue: Promise<unknown> = Promise.resolve();
+
+function getCachedAzureAudio(key: string): Buffer | undefined {
+  const hit = azureTtsCache.get(key);
+  if (!hit) return undefined;
+  // Refresh LRU order
+  azureTtsCache.delete(key);
+  azureTtsCache.set(key, hit);
+  return hit;
+}
+
+function setCachedAzureAudio(key: string, buf: Buffer): void {
+  if (azureTtsCache.size >= AZURE_CACHE_MAX) {
+    const oldest = azureTtsCache.keys().next().value;
+    if (oldest) azureTtsCache.delete(oldest);
+  }
+  azureTtsCache.set(key, buf);
+}
+
+async function synthesizeWithAzureOfficial(text: string, presetKey: string): Promise<Buffer> {
+  const region = azureSpeechRegion.replace(/[^a-zA-Z0-9-]/g, '');
+  const endpoint = `https://${region}.tts.speech.microsoft.com/cognitiveservices/v1`;
+  const ssml = buildAzureSsml(text, presetKey, true);
+  const res = await fetch(endpoint, {
+    method: 'POST',
+    headers: {
+      'Ocp-Apim-Subscription-Key': azureSpeechKey,
+      'Content-Type': 'application/ssml+xml',
+      'X-Microsoft-OutputFormat': 'audio-24khz-48kbitrate-mono-mp3',
+      'User-Agent': 'ChessHardServer',
+    },
+    body: ssml,
+  });
+  if (!res.ok) {
+    throw new Error(`Azure Speech HTTP ${res.status}`);
+  }
+  const arr = await res.arrayBuffer();
+  return Buffer.from(arr);
+}
+
+function enqueueEdgeTts<T>(task: () => Promise<T>): Promise<T> {
+  const run = edgeTtsQueue.then(task, task);
+  edgeTtsQueue = run.catch(() => undefined);
+  return run;
+}
+
+async function synthesizeWithEdgeOpenOnce(text: string, presetKey: string, useProsody: boolean): Promise<Buffer> {
+  const tts = new MsEdgeTTS({ connectionTimeoutMs: 8000, synthesisTimeoutMs: 12000 });
+  try {
+    await tts.setMetadata(AZURE_VOICE_NAME, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
+    const ssml = buildAzureSsml(text, presetKey, useProsody);
+    const { audioStream } = tts.rawToStream(ssml);
+    const chunks: Buffer[] = [];
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('Azure Edge TTS timeout')), 12000);
+      audioStream.on('data', (chunk: Buffer) => chunks.push(Buffer.from(chunk)));
+      audioStream.on('end', () => {
+        clearTimeout(timer);
+        resolve();
+      });
+      audioStream.on('error', (err: Error) => {
+        clearTimeout(timer);
+        reject(err);
+      });
+    });
+    const out = Buffer.concat(chunks);
+    if (out.length < 256) {
+      throw new Error('Empty audio stream received from Azure Edge TTS');
+    }
+    return out;
+  } finally {
+    try {
+      tts.close();
+    } catch {
+      // ignore close errors
+    }
+  }
+}
+
+async function synthesizeWithAzureEdgeOpen(text: string, presetKey: string): Promise<Buffer> {
+  return enqueueEdgeTts(async () => {
+    let lastErr: unknown;
+    // Try prosody-tuned voice first, then fall back cleanly to default voice prosody on transient disconnects
+    const attempts: Array<{ useProsody: boolean; delayMs: number }> = [
+      { useProsody: true, delayMs: 0 },
+      { useProsody: true, delayMs: 300 },
+      { useProsody: false, delayMs: 500 },
+    ];
+    for (const attempt of attempts) {
+      if (attempt.delayMs > 0) {
+        await new Promise((r) => setTimeout(r, attempt.delayMs));
+      }
+      try {
+        return await synthesizeWithEdgeOpenOnce(text, presetKey, attempt.useProsody);
+      } catch (err) {
+        lastErr = err;
+      }
+    }
+    throw lastErr instanceof Error ? lastErr : new Error('Azure Edge TTS unavailable');
+  });
+}
 
 type ApiErrorCode = 'CREDITS_DEPLETED' | 'RATE_LIMITED' | 'AUTH_ERROR' | 'NOT_FOUND' | 'UPSTREAM_ERROR';
 
@@ -98,7 +233,9 @@ app.get('/api/health', (_req, res) => {
     service: 'chesshard-server',
     geminiCoachAvailable: Boolean(ai),
     coachTrungAvailable: Boolean(ai),
-    coachTtsAvailable: Boolean(audioAi),
+    coachTtsAvailable: true,
+    coachTtsProvider: hasAzureOfficial ? 'azure_official' : 'azure_edge_open',
+    coachTtsVoice: AZURE_VOICE_NAME,
     geminiCreditsDepleted: Date.now() < geminiCreditsCooldownUntil,
   });
 });
@@ -400,35 +537,11 @@ app.post('/api/coach/trung/chat', async (req, res) => {
   }
 });
 
-// Coach Trung — Vietnamese male voice TTS via Gemini 3.8 Flash Lite TTS (v1beta)
+// Coach Trung — Vietnamese male neural voice via Microsoft Azure AI Speech (official REST or open-source msedge-tts)
 app.post('/api/coach/trung/tts', async (req, res) => {
-  const { text, voice, retry } = (req.body ?? {}) as { text?: unknown; voice?: unknown; retry?: boolean };
+  const { text, voice } = (req.body ?? {}) as { text?: unknown; voice?: unknown };
   if (typeof text !== 'string' || !text.trim()) {
-    res.status(400).json({ error: 'Thiếu nội dung văn bản để đọc.' });
-    return;
-  }
-
-  if (retry) {
-    geminiCreditsCooldownUntil = 0;
-  }
-
-  if (!audioAi) {
-    res.json({
-      ok: false,
-      code: 'AUTH_ERROR',
-      fallback: 'browser',
-      error: 'Chưa cấu hình GEMINI_API_KEY trên máy chủ để tạo giọng nam Gemini.',
-    });
-    return;
-  }
-
-  if (Date.now() < geminiCreditsCooldownUntil) {
-    res.json({
-      ok: false,
-      code: 'CREDITS_DEPLETED',
-      fallback: 'browser',
-      error: CREDITS_DEPLETED_MSG,
-    });
+    res.status(400).json({ ok: false, code: 'BAD_REQUEST', error: 'Thiếu nội dung văn bản để đọc.' });
     return;
   }
 
@@ -439,61 +552,49 @@ app.post('/api/coach/trung/tts', async (req, res) => {
     .trim()
     .slice(0, 600);
 
+  if (!safeText) {
+    res.status(400).json({ ok: false, code: 'BAD_REQUEST', error: 'Nội dung văn bản không hợp lệ.' });
+    return;
+  }
+
   const selectedVoice = typeof voice === 'string' && ALLOWED_MALE_VOICES.has(voice) ? voice : 'Charon';
-
-  try {
-    const interaction = await audioAi.interactions.create({
-      model: 'gemini-3.8-flash-lite-tts',
-      input: [
-        {
-          type: 'text',
-          text: safeText,
-          annotations: [
-            {
-              type: 'speech_metadata',
-              style: 'Warm, calm, encouraging Vietnamese male chess coach in his 30s speaking clearly and naturally',
-            },
-          ],
-        },
-      ],
-      response_format: { type: 'audio' },
-      generation_config: {
-        speech_config: [
-          {
-            language: 'vi-VN',
-            voice: selectedVoice,
-          },
-        ],
-      },
-      store: false,
-    });
-
-    const audio = interaction.output_audio;
-    if (!audio?.data) {
-      res.status(502).json({ ok: false, code: 'UPSTREAM_ERROR', error: 'Không nhận được dữ liệu âm thanh từ dịch vụ giọng nói.' });
-      return;
-    }
-
+  const cacheKey = `${hasAzureOfficial ? 'official' : 'edge'}|${selectedVoice}|${safeText}`;
+  const cached = getCachedAzureAudio(cacheKey);
+  if (cached) {
     res.json({
       ok: true,
-      audioBase64: audio.data,
-      mimeType: audio.mime_type || 'audio/wav',
+      audioBase64: cached.toString('base64'),
+      mimeType: 'audio/mpeg',
       voice: selectedVoice,
+      provider: hasAzureOfficial ? 'azure_official' : 'azure_edge_open',
+      azureVoice: AZURE_VOICE_NAME,
+      cached: true,
+    });
+    return;
+  }
+
+  try {
+    const audioBuf = hasAzureOfficial
+      ? await synthesizeWithAzureOfficial(safeText, selectedVoice)
+      : await synthesizeWithAzureEdgeOpen(safeText, selectedVoice);
+
+    setCachedAzureAudio(cacheKey, audioBuf);
+    res.json({
+      ok: true,
+      audioBase64: audioBuf.toString('base64'),
+      mimeType: 'audio/mpeg',
+      voice: selectedVoice,
+      provider: hasAzureOfficial ? 'azure_official' : 'azure_edge_open',
+      azureVoice: AZURE_VOICE_NAME,
+      cached: false,
     });
   } catch (err) {
-    const mapped = extractApiErrorStatus(err);
-    if (mapped.code === 'CREDITS_DEPLETED') {
-      recordGeminiCreditsDepleted();
-      res.json({
-        ok: false,
-        code: mapped.code,
-        fallback: 'browser',
-        error: mapped.message,
-      });
-      return;
-    }
-    console.warn('Coach Trung TTS error:', err instanceof Error ? err.message : String(err));
-    res.status(mapped.status).json({ ok: false, code: mapped.code, error: mapped.message });
+    console.warn('Coach Trung Azure Speech TTS error:', err instanceof Error ? err.message : String(err));
+    res.status(502).json({
+      ok: false,
+      code: 'AZURE_TTS_ERROR',
+      error: 'Không kết nối được giọng nói Microsoft Azure AI Speech. Vui lòng thử bấm Nghe lại.',
+    });
   }
 });
 
