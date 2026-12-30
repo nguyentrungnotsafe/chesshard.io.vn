@@ -69,10 +69,10 @@ jobs:
             "platforms;android-35" \
             "build-tools;35.0.0"
 
-      - name: Set up Gradle 8.9
+      - name: Set up Gradle 8.11.1
         uses: gradle/actions/setup-gradle@v6
         with:
-          gradle-version: '8.9'
+          gradle-version: '8.11.1'
 
       - name: Sync asset_statements URL
         env:
@@ -133,12 +133,16 @@ jobs:
           VERSION_NAME: ${{ github.event.inputs.version_name || '1.0.0' }}
           VERSION_CODE: ${{ github.event.inputs.version_code || github.run_number }}
         run: |
+          LOG_FILE="$RUNNER_TEMP/gradle-build.log"
+          set +o pipefail
           if [ "${{ steps.signing.outputs.mode }}" = "release" ]; then
             gradle assembleRelease bundleRelease \
               -PappUrl="$APP_URL" \
               -PversionName="$VERSION_NAME" \
               -PversionCode="$VERSION_CODE" \
-              --no-daemon --stacktrace
+              --no-daemon --stacktrace 2>&1 | tee "$LOG_FILE"
+            RC=${PIPESTATUS[0]}
+            if [ "$RC" -ne 0 ]; then exit "$RC"; fi
             cp app/build/outputs/apk/release/app-release.apk ../ChessHard.apk
             cp app/build/outputs/bundle/release/app-release.aab ../ChessHard.aab
           else
@@ -146,9 +150,28 @@ jobs:
               -PappUrl="$APP_URL" \
               -PversionName="$VERSION_NAME" \
               -PversionCode="$VERSION_CODE" \
-              --no-daemon --stacktrace
+              --no-daemon --stacktrace 2>&1 | tee "$LOG_FILE"
+            RC=${PIPESTATUS[0]}
+            if [ "$RC" -ne 0 ]; then exit "$RC"; fi
             cp app/build/outputs/apk/debug/app-debug.apk ../ChessHard.apk
           fi
+
+      - name: Report Gradle error details on failure
+        if: failure()
+        run: |
+          LOG_FILE="$RUNNER_TEMP/gradle-build.log"
+          {
+            echo "## Chi tiết lỗi build Android APK"
+            echo '```text'
+            if [ -f "$LOG_FILE" ]; then
+              grep -nE 'FAILURE:|What went wrong:|Execution failed for task|ERROR:|error:|Exception:|Caused by:|> Could not|> Failed|> A failure|> Dependency' "$LOG_FILE" | head -n 60 || true
+              echo "--- LAST 50 LINES ---"
+              tail -n 50 "$LOG_FILE" || true
+            else
+              echo "No Gradle log file created (failed before Gradle ran)."
+            fi
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Print SHA-256 fingerprint for fullscreen TWA
         env:
