@@ -216,7 +216,7 @@ function createContextMenu(win, params) {
 
 function createMainWindow() {
   const state = loadWindowState();
-  const iconPath = path.join(__dirname, 'build', 'icon.png');
+  const iconPath = path.join(__dirname, 'resources', 'icon.png');
 
   mainWindow = new BrowserWindow({
     title: APP_CONFIG.appName,

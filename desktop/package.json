@@ -19,18 +19,18 @@
     "asar": true,
     "directories": {
       "output": "dist-win",
-      "buildResources": "build"
+      "buildResources": "resources"
     },
     "files": [
       "main.js",
       "preload.js",
       "offline.html",
       "config.json",
-      "build/icon.png",
+      "resources/icon.png",
       "package.json"
     ],
     "win": {
-      "icon": "build/icon.ico",
+      "icon": "resources/icon.ico",
       "target": [
         {
           "target": "nsis",
@@ -54,9 +54,9 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "ChessHard",
-      "installerIcon": "build/icon.ico",
-      "uninstallerIcon": "build/icon.ico",
-      "installerHeaderIcon": "build/icon.ico",
+      "installerIcon": "resources/icon.ico",
+      "uninstallerIcon": "resources/icon.ico",
+      "installerHeaderIcon": "resources/icon.ico",
       "deleteAppDataOnUninstall": false,
       "artifactName": "ChessHard-Setup-${version}-${arch}.${ext}"
     },
