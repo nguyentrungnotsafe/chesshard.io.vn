@@ -66,7 +66,7 @@ export default defineConfig(() => {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
           globIgnores: ['engine/**'],
           navigateFallback: `${base}index.html`,
-          navigateFallbackDenylist: [/\/api\//, /\/engine\//],
+          navigateFallbackDenylist: [/\/api\//, /\/engine\//, /\/ios\//, /\.mobileconfig$/i],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           runtimeCaching: [
             {

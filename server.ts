@@ -552,10 +552,24 @@ async function start() {
         next();
       }
     });
+    app.get('/ios/ChessHard.mobileconfig', (_req, res) => {
+      res.setHeader('Content-Type', 'application/x-apple-aspen-config');
+      res.setHeader('Content-Disposition', 'attachment; filename="ChessHard.mobileconfig"');
+      res.sendFile(path.resolve(__dirname, 'public/ios/ChessHard.mobileconfig'));
+    });
     app.use(vite.middlewares);
   } else {
     const distPath = path.resolve(__dirname, 'dist');
-    app.use(express.static(distPath));
+    app.use(
+      express.static(distPath, {
+        setHeaders: (res, filePath) => {
+          if (filePath.toLowerCase().endsWith('.mobileconfig')) {
+            res.setHeader('Content-Type', 'application/x-apple-aspen-config');
+            res.setHeader('Content-Disposition', 'attachment; filename="ChessHard.mobileconfig"');
+          }
+        },
+      }),
+    );
     app.get('*', (_req, res) => {
       res.sendFile(path.join(distPath, 'index.html'));
     });
