@@ -16,6 +16,8 @@ import type { LeaderboardEntry, RatingHistoryPoint } from '../types/chess';
 import { formatWinRate } from '../utils/elo';
 import { AI_LEVELS, TERMINATION_LABELS_VI } from '../utils/constants';
 import heroArenaImg from '../assets/images/chesshard_hero_arena_1798109950376.jpg';
+import chessKidsBannerImg from '../assets/images/chesskids_banner_1798644447038.jpg';
+import coachAlexImg from '../assets/images/coach_alex_avatar_1798644445865.jpg';
 
 export const DashboardPage: React.FC = () => {
   const { firebaseUser, profile, games } = useApp();
@@ -180,6 +182,62 @@ export const DashboardPage: React.FC = () => {
             </p>
             <p className="text-[12px] text-[#7D8696] mt-2.5">Tối thiểu 5 trận xếp hạng</p>
           </div>
+        </div>
+      </section>
+
+      {/* ChessKids White & Blue Section */}
+      <section
+        aria-label="ChessKids cho trẻ em"
+        className="rounded-2xl overflow-hidden bg-gradient-to-br from-[#FFFFFF] via-[#F4F9FF] to-[#E0F2FE] border border-[#BFDBFE] text-[#0F172A] grid grid-cols-1 lg:grid-cols-12 items-stretch shadow-sm"
+      >
+        <div className="lg:col-span-7 p-6 sm:p-8 lg:p-10 flex flex-col justify-between gap-6">
+          <div className="space-y-3">
+            <p className="text-[12px] font-semibold tracking-[0.12em] uppercase text-[#0284C7]">
+              ChessKids · Góc học cờ thiếu nhi
+            </p>
+            <h2 className="font-display text-2xl sm:text-3xl lg:text-[34px] font-bold leading-[1.12] text-[#0F172A] text-balance">
+              Học giải cờ vua vui cùng HLV Alex
+            </h2>
+            <p className="text-[14.5px] leading-[1.65] text-[#334155] max-w-xl">
+              Không gian riêng tông trắng xanh dịu mắt dành cho các bé mới bắt đầu. HLV Alex hướng dẫn từng nước đi qua mũi tên trực quan, gợi ý nhẹ nhàng và 12 bài tập từ làm quen quân cờ đến chiếu hết.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-[#DBEAFE]">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-11 h-11 rounded-xl overflow-hidden bg-[#EFF6FF] border border-[#BFDBFE] shrink-0">
+                <img
+                  src={coachAlexImg}
+                  alt="HLV Alex"
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover object-top"
+                />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[14px] font-bold text-[#0F172A] truncate">HLV Alex</p>
+                <p className="text-[12.5px] text-[#475569] truncate">
+                  12 bài tập · 3 cấp độ · Lưu sao tự động
+                </p>
+              </div>
+            </div>
+
+            <Link
+              to="/kids"
+              className="inline-flex items-center gap-2 rounded-lg bg-[#0284C7] hover:bg-[#0369A1] text-white font-semibold text-[13.5px] px-6 py-3 transition-colors whitespace-nowrap min-h-[46px]"
+            >
+              Vào ChessKids
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+          </div>
+        </div>
+
+        <div className="lg:col-span-5 relative min-h-[210px] lg:min-h-full bg-[#E0F2FE]">
+          <img
+            src={chessKidsBannerImg}
+            alt="Bàn cờ trắng xanh ChessKids dành cho trẻ em"
+            referrerPolicy="no-referrer"
+            className="w-full h-full lg:absolute lg:inset-0 object-cover object-center"
+          />
         </div>
       </section>
 

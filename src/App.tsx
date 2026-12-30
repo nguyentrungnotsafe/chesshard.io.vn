@@ -5,6 +5,7 @@ import { OpeningIntro } from './components/OpeningIntro';
 import { AppProvider } from './context/AppContext';
 import { AnalysisPage } from './pages/AnalysisPage';
 import { AuthPage } from './pages/AuthPage';
+import { ChessKidsPage } from './pages/ChessKidsPage';
 import { CoachTrungPage } from './pages/CoachTrungPage';
 import { CommunityPage } from './pages/CommunityPage';
 import { DashboardPage } from './pages/DashboardPage';
@@ -26,6 +27,7 @@ export default function App() {
           <Routes>
             <Route path="/login" element={<AuthPage mode="login" />} />
             <Route path="/register" element={<AuthPage mode="register" />} />
+            <Route path="/kids" element={<ChessKidsPage />} />
             <Route element={<Layout />}>
               <Route path="/" element={<DashboardPage />} />
               <Route path="/play" element={<PlayHubPage />} />
