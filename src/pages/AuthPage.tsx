@@ -259,11 +259,14 @@ export const AuthPage: React.FC<AuthPageProps> = ({ mode }) => {
             Tiếp tục với Google
           </button>
 
-          {typeof navigator !== 'undefined' && /\bwv\b/.test(navigator.userAgent) && (
-            <p className="text-[11px] text-[#8E97A6] text-center leading-relaxed -mt-1">
-              Trong ứng dụng Android toàn màn hình, hãy đăng nhập bằng Email &amp; mật khẩu (hoặc cài mật khẩu cho tài khoản Google tại mục Hồ sơ trên trình duyệt).
-            </p>
-          )}
+          {typeof navigator !== 'undefined' &&
+            (/\bwv\b/.test(navigator.userAgent) || /\bChessHardDesktop\b/.test(navigator.userAgent)) && (
+              <p className="text-[11px] text-[#8E97A6] text-center leading-relaxed -mt-1">
+                {/\bChessHardDesktop\b/.test(navigator.userAgent)
+                  ? 'Trên ứng dụng Windows, nếu Google chặn cửa sổ đăng nhập, hãy dùng Email & mật khẩu (hoặc cài mật khẩu cho tài khoản Google tại mục Hồ sơ trên trình duyệt).'
+                  : 'Trong ứng dụng Android toàn màn hình, hãy đăng nhập bằng Email & mật khẩu (hoặc cài mật khẩu cho tài khoản Google tại mục Hồ sơ trên trình duyệt).'}
+              </p>
+            )}
 
           <div className="flex items-center gap-4">
             <div className="h-px flex-1 bg-white/[0.08]" />

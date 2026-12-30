@@ -1,0 +1,135 @@
+name: Build Windows EXE (Win 7/10/11)
+
+on:
+  workflow_dispatch:
+    inputs:
+      web_url:
+        description: 'URL web ChessHard (HTTPS)'
+        required: false
+        default: 'https://nguyentrungnotsafe.github.io/chesshard.io.vn/'
+        type: string
+      version:
+        description: 'Phiên bản ứng dụng (vd: 1.0.0)'
+        required: false
+        default: '1.0.0'
+        type: string
+      arch:
+        description: 'Kiến trúc CPU Windows (x64 cho đa số máy, ia32 cho Win 7 32-bit)'
+        required: false
+        default: 'x64'
+        type: choice
+        options:
+          - x64
+          - ia32
+          - both
+  push:
+    branches: ["main", "master"]
+    paths:
+      - 'desktop/**'
+      - '.github/workflows/build-windows-exe.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-exe:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Configure app URL, version, and architecture
+        working-directory: desktop
+        shell: pwsh
+        env:
+          APP_URL: ${{ github.event.inputs.web_url || 'https://nguyentrungnotsafe.github.io/chesshard.io.vn/' }}
+          APP_VERSION: ${{ github.event.inputs.version || '1.0.0' }}
+          TARGET_ARCH: ${{ github.event.inputs.arch || 'x64' }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const appUrl = (process.env.APP_URL || "").trim();
+            if (!/^https:\/\//i.test(appUrl)) {
+              throw new Error("web_url must start with https://");
+            }
+            const rawVer = (process.env.APP_VERSION || "1.0.0").trim();
+            const safeVer = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(rawVer) ? rawVer : "1.0.0";
+            const archInput = (process.env.TARGET_ARCH || "x64").trim();
+            const arches = archInput === "both" ? ["x64", "ia32"] : (archInput === "ia32" ? ["ia32"] : ["x64"]);
+
+            const cfg = JSON.parse(fs.readFileSync("config.json", "utf8"));
+            cfg.appUrl = appUrl;
+            fs.writeFileSync("config.json", JSON.stringify(cfg, null, 2) + "\n", "utf8");
+
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            pkg.version = safeVer;
+            pkg.build.win.target = [
+              { target: "nsis", arch: arches },
+              { target: "portable", arch: arches }
+            ];
+            fs.writeFileSync("package.json", JSON.stringify(pkg, null, 2) + "\n", "utf8");
+
+            console.log(`Configured ChessHard Windows v${safeVer} (${arches.join(", ")}) -> ${appUrl}`);
+          '
+
+      - name: Install desktop dependencies (Electron 22.3.27 for Win 7/10/11)
+        working-directory: desktop
+        shell: pwsh
+        run: |
+          npm install --no-audit --no-fund 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\win-build.log"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build Windows Setup and Portable EXE
+        working-directory: desktop
+        shell: pwsh
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          npx electron-builder --win --publish never 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\win-build.log" -Append
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem -Path "dist-win" -Filter "*.exe" | Format-Table Name, Length
+
+      - name: Report Windows build error details on failure
+        if: failure()
+        shell: pwsh
+        run: |
+          $logFile = Join-Path $env:RUNNER_TEMP "win-build.log"
+          $summary = @("## Chi tiết lỗi build Windows EXE", '```text')
+          if (Test-Path $logFile) {
+            $errors = Select-String -Path $logFile -Pattern "ERROR|ERR!|Error:|failed|cannot|missing|invalid" | Select-Object -First 40 | ForEach-Object { $_.Line }
+            if ($errors) { $summary += $errors }
+            $summary += "--- LAST 50 LINES ---"
+            $summary += (Get-Content $logFile -Tail 50)
+          } else {
+            $summary += "Không tìm thấy file log build."
+          }
+          $summary += '```'
+          $summary | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+
+      - name: Summarize Windows EXE build
+        shell: pwsh
+        run: |
+          $archLabel = "${{ github.event.inputs.arch || 'x64' }}"
+          $verLabel = "${{ github.event.inputs.version || '1.0.0' }}"
+          @(
+            "## ChessHard Windows EXE đã sẵn sàng!"
+            ""
+            "- Hệ điều hành hỗ trợ: **Windows 7 SP1, Windows 10, Windows 11**"
+            "- Nền tảng: **Electron 22.3.27** (tích hợp sẵn Chromium 108, không cần cài thêm runtime)"
+            "- Phiên bản: ``$verLabel`` | Kiến trúc: ``$archLabel``"
+            "- Gồm 2 file: **Setup** (cài đặt có biểu tượng Desktop/Start Menu) và **Portable** (chạy trực tiếp không cần cài)"
+            "- Tải file tại mục **Artifacts → ChessHard-Windows-EXE** bên dưới."
+          ) | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+
+      - name: Upload Windows EXE artifacts
+        uses: actions/upload-artifact@v6
+        with:
+          name: ChessHard-Windows-EXE
+          path: desktop/dist-win/*.exe
+          if-no-files-found: error
+          retention-days: 30
