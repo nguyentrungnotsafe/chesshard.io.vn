@@ -57,9 +57,6 @@ jobs:
             exit 1
           fi
 
-          echo "Using SDK_ROOT=$SDK_ROOT"
-          echo "Using sdkmanager=$SDKMANAGER"
-
           set +o pipefail
           yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
           set -o pipefail
@@ -73,38 +70,6 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '8.11.1'
-
-      - name: Sync asset_statements URL
-        env:
-          APP_URL: ${{ github.event.inputs.web_url || 'https://nguyentrungnotsafe.github.io/chesshard.io.vn/' }}
-        run: |
-          python3 - <<'PY'
-          import html, json, os, re
-          from urllib.parse import urlparse
-
-          app_url = os.environ["APP_URL"].strip()
-          parsed = urlparse(app_url)
-          origin = f"{parsed.scheme or 'https'}://{parsed.netloc}"
-          statements = json.dumps([{
-              "relation": ["delegate_permission/common.handle_all_urls"],
-              "target": {"namespace": "web", "site": origin},
-          }])
-          escaped = html.escape(statements, quote=True)
-          path = "android/app/src/main/res/values/strings.xml"
-          with open(path, "r", encoding="utf-8") as f:
-              content = f.read()
-          updated, count = re.subn(
-              r'<string name="asset_statements" translatable="false">.*?</string>',
-              f'<string name="asset_statements" translatable="false">{escaped}</string>',
-              content,
-              flags=re.DOTALL,
-          )
-          if count == 0:
-              raise RuntimeError("Could not find asset_statements in strings.xml")
-          with open(path, "w", encoding="utf-8") as f:
-              f.write(updated)
-          print("Configured TWA origin:", origin)
-          PY
 
       - name: Check signing configuration
         id: signing
@@ -173,30 +138,15 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Print SHA-256 fingerprint for fullscreen TWA
-        env:
-          MODE: ${{ steps.signing.outputs.mode }}
-          KS_PATH: ${{ steps.signing.outputs.keystore_path }}
-          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      - name: Summarize APK build
         run: |
-          FP=""
-          if [ "$MODE" = "release" ] && [ -f "$KS_PATH" ]; then
-            FP=$(keytool -list -v -keystore "$KS_PATH" -storepass "$KS_PASS" -alias "$KEY_ALIAS" 2>/dev/null | awk '/SHA256:/{print $2; exit}' || true)
-          elif [ -f "$HOME/.android/debug.keystore" ]; then
-            FP=$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey 2>/dev/null | awk '/SHA256:/{print $2; exit}' || true)
-          fi
           {
-            echo "## ChessHard Android APK đã sẵn sàng!"
+            echo "## ChessHard Fullscreen Android APK đã sẵn sàng!"
             echo ""
-            echo "- Chế độ ký: \`$MODE\`"
+            echo "- Giao diện: **Toàn màn hình 100%** (không còn thanh địa chỉ Chrome)"
+            echo "- Chế độ ký: \`${{ steps.signing.outputs.mode }}\`"
             echo "- Package ID: \`vn.io.chesshard.app\`"
-            echo "- SHA-256 Fingerprint: \`${FP:-N/A}\`"
-            echo ""
-            echo "Để ẩn thanh địa chỉ Chrome (chạy toàn màn hình), tạo file \`public/.well-known/assetlinks.json\` với nội dung:"
-            echo '```json'
-            echo '[{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"android_app","package_name":"vn.io.chesshard.app","sha256_cert_fingerprints":["'"${FP:-PASTE_SHA256_HERE}"'"]}}]'
-            echo '```'
+            echo "- Tải file tại mục **Artifacts → ChessHard-Android-APK** bên dưới."
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload ChessHard.apk artifact

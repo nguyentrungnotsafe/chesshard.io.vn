@@ -1,50 +1,24 @@
-# Hướng dẫn build & cài đặt APK Android — ChessHard
+# Hướng dẫn build & cài đặt APK Android toàn màn hình — ChessHard
 
-Dự án Android của **ChessHard** đã được chuẩn bị sẵn trong thư mục `android/` (dùng chuẩn **Trusted Web Activity — TWA** chính chủ của Google/Android).
+Dự án Android trong thư mục `android/` chạy **toàn màn hình 100% như ứng dụng gốc** (không còn thanh địa chỉ Chrome, không nút `×`, không thanh chia sẻ hay menu trình duyệt).
 
-## Vì sao dùng chuẩn TWA?
-- **Đăng nhập Google hoạt động 100%** (không bị lỗi chặn WebView như app bọc HTML thông thường).
-- **Mọi tính năng giữ nguyên hoàn toàn**: Đấu trực tuyến, Cộng đồng, đăng nhiều ảnh, Nhắn tin mời chơi cờ, Stockfish 19, âm thanh cờ, xác thực email, đổi avatar.
-- **Tự động cập nhật**: Mỗi khi bạn cập nhật web lên GitHub Pages, app APK cũng tự nhận bản mới mà không cần cài lại file APK.
-- **Hỗ trợ cả tải ảnh từ thư viện máy** và chế độ ngoại tuyến (nhờ Service Worker đã tích hợp).
+## Tính năng có sẵn trong bản APK toàn màn hình
+- **Full màn hình ngay khi mở**, thanh trạng thái và thanh điều hướng đều đồng bộ màu tối `#05070D`.
+- **Không cần cài lại APK khi cập nhật web**: ứng dụng luôn tự tải bản mới nhất của ChessHard.
+- **Hỗ trợ chọn 1 ảnh (avatar) hoặc nhiều ảnh (Cộng đồng)** trực tiếp từ thư viện máy Android.
+- **Nút Back vật lý/cử chỉ** quay lại trang trước thay vì thoát đột ngột.
+- **Chơi ngoại tuyến cơ bản** và màn hình thông báo mất mạng kèm nút Thử lại.
+- **Không bị tự zoom hay kéo làm tải lại trang** khi kéo quân cờ.
 
----
-
-## Cách tải file `ChessHard.apk` nhanh nhất (không cần cài Android Studio)
-
+## Cách tải `ChessHard.apk`
 1. Đồng bộ mã nguồn mới nhất lên **GitHub**.
-2. Mở kho lưu trữ trên GitHub → chọn tab **Actions**.
-3. Ở menu bên trái, bấm **Build Android APK** → bấm **Run workflow**.
-   - Nếu bạn dùng tên miền riêng (vd: `https://chesshard.io.vn/`), hãy điền vào ô **URL web ChessHard**.
-   - Nếu dùng GitHub Pages mặc định, giữ nguyên là được.
-4. Chờ khoảng 2–3 phút cho chạy xong → bấm vào lượt chạy đó → kéo xuống mục **Artifacts** → tải **`ChessHard-Android-APK`**.
-5. Giải nén ra file **`ChessHard.apk`**, chép vào điện thoại Android và mở để cài đặt (cho phép "Cài đặt ứng dụng không rõ nguồn gốc" nếu máy hỏi).
+2. Vào **Actions → Build Android APK** (lượt push thay đổi trong `android/` sẽ tự chạy, hoặc bấm **Run workflow**).
+3. Chờ hoàn tất (~1–2 phút) → kéo xuống mục **Artifacts** → tải **`ChessHard-Android-APK`**.
+4. Giải nén lấy **`ChessHard.apk`** và cài lên điện thoại Android (gỡ bản cũ trước nếu báo xung đột chữ ký).
 
----
+## Lưu ý về đăng nhập trong APK toàn màn hình
+- Do chính sách bảo mật của Google chặn cửa sổ popup Google Sign-In bên trong `WebView`, hãy **đăng nhập bằng Email & mật khẩu** của tài khoản ChessHard (bạn có thể cài mật khẩu cho tài khoản Google trước đó tại mục **Hồ sơ → Cài mật khẩu**).
+- Đăng ký tài khoản mới, đổi mật khẩu, xác thực email, đấu trực tuyến, cộng đồng và nhắn tin đều hoạt động bình thường.
 
-## Mẹo ẩn thanh địa chỉ Chrome (chạy toàn màn hình như app gốc)
-
-Trong trang kết quả **Build Android APK** trên GitHub Actions, bạn sẽ thấy sẵn dòng **SHA-256 Fingerprint** và đoạn JSON mẫu.
-Hãy lưu đoạn JSON đó vào file:
-```
-public/.well-known/assetlinks.json
-```
-rồi đồng bộ lại lên GitHub Pages. Sau khi GitHub Pages cập nhật, mở lại app **ChessHard** trên Android sẽ chạy toàn màn hình 100%.
-
----
-
-## Tùy chọn: Ký bản phát hành Release / Google Play (`.aab`)
-
-Nếu sau này bạn muốn đưa lên Google Play Store, hãy tạo file keystore `.jks` và thêm 4 **GitHub Repository Secrets**:
-- `ANDROID_KEYSTORE_BASE64` (file `.jks` mã hóa base64)
-- `ANDROID_KEYSTORE_PASSWORD`
-- `ANDROID_KEY_ALIAS`
-- `ANDROID_KEY_PASSWORD`
-
-Workflow sẽ tự động tạo cả **`ChessHard.apk`** (cài trực tiếp) lẫn **`ChessHard.aab`** (đăng lên Google Play).
-
----
-
-## Build thủ công trên Windows (Android Studio)
-
-Bạn cũng có thể mở trực tiếp thư mục `android/` bằng **Android Studio** → chờ Gradle đồng bộ xong → chọn **Build → Build Bundle(s) / APK(s) → Build APK(s)**.
+## Build release / Google Play (tùy chọn)
+Thêm 4 GitHub Repository Secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` để workflow tự xuất cả **`ChessHard.apk`** lẫn **`ChessHard.aab`**.

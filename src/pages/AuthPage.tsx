@@ -259,6 +259,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({ mode }) => {
             Tiếp tục với Google
           </button>
 
+          {typeof navigator !== 'undefined' && /\bwv\b/.test(navigator.userAgent) && (
+            <p className="text-[11px] text-[#8E97A6] text-center leading-relaxed -mt-1">
+              Trong ứng dụng Android toàn màn hình, hãy đăng nhập bằng Email &amp; mật khẩu (hoặc cài mật khẩu cho tài khoản Google tại mục Hồ sơ trên trình duyệt).
+            </p>
+          )}
+
           <div className="flex items-center gap-4">
             <div className="h-px flex-1 bg-white/[0.08]" />
             <span className="text-[11px] uppercase tracking-[0.18em] text-[#626B7A]">

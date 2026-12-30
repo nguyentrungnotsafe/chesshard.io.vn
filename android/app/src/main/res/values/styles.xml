@@ -4,14 +4,9 @@
         <item name="android:windowBackground">@color/ch_bg_dark</item>
         <item name="android:statusBarColor">@color/ch_bg_dark</item>
         <item name="android:navigationBarColor">@color/ch_bg_dark</item>
-        <item name="android:windowLightStatusBar" tools:targetApi="m">false</item>
-    </style>
-
-    <style name="Theme.ChessHard.Splash" parent="Theme.ChessHard">
-        <item name="android:windowBackground">@color/ch_bg_dark</item>
-        <item name="android:statusBarColor">@color/ch_bg_dark</item>
-        <item name="android:navigationBarColor">@color/ch_bg_dark</item>
         <item name="android:windowActionBar">false</item>
         <item name="android:windowNoTitle">true</item>
+        <item name="android:windowLightStatusBar" tools:targetApi="m">false</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="o_mr1">false</item>
     </style>
 </resources>

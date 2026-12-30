@@ -28,6 +28,9 @@ val hasReleaseSigning = keystorePath != null &&
     !keyPasswordEnv.isNullOrBlank() &&
     file(keystorePath).exists()
 
+fun escapeBuildConfigString(value: String): String =
+    "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+
 android {
     namespace = "vn.io.chesshard.app"
     compileSdk = 35
@@ -39,8 +42,8 @@ android {
         versionCode = customVersionCode
         versionName = customVersionName
 
-        resValue("string", "launch_url", appUrl)
-        resValue("string", "app_host", appHost)
+        buildConfigField("String", "LAUNCH_URL", escapeBuildConfigString(appUrl))
+        buildConfigField("String", "APP_HOST", escapeBuildConfigString(appHost))
 
         manifestPlaceholders["appHost"] = appHost
         manifestPlaceholders["appPathPrefix"] = appPathPrefix
@@ -59,8 +62,8 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = true
-            isShrinkResources = true
+            isMinifyEnabled = false
+            isShrinkResources = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -70,7 +73,6 @@ android {
             }
         }
         debug {
-            applicationIdSuffix = ""
             isDebuggable = true
         }
     }
@@ -94,7 +96,6 @@ android {
 configurations.all {
     resolutionStrategy {
         force(
-            "androidx.browser:browser:1.8.0",
             "org.jetbrains.kotlin:kotlin-stdlib:1.8.22",
             "org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.22",
             "org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.22",
@@ -104,8 +105,5 @@ configurations.all {
 
 dependencies {
     implementation(platform("org.jetbrains.kotlin:kotlin-bom:1.8.22"))
-    implementation("com.google.androidbrowserhelper:androidbrowserhelper:2.5.0")
-    implementation("androidx.browser:browser:1.8.0")
     implementation("androidx.appcompat:appcompat:1.7.0")
 }
-
