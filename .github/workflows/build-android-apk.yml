@@ -1,0 +1,163 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      web_url:
+        description: 'URL web ChessHard (HTTPS)'
+        required: false
+        default: 'https://nguyentrungnotsafe.github.io/chesshard.io.vn/'
+        type: string
+      version_name:
+        description: 'Phiên bản ứng dụng (vd: 1.0.0)'
+        required: false
+        default: '1.0.0'
+        type: string
+      version_code:
+        description: 'Mã phiên bản số nguyên (tăng dần khi cập nhật)'
+        required: false
+        default: '1'
+        type: string
+  push:
+    branches: ["main", "master"]
+    paths:
+      - 'android/**'
+      - '.github/workflows/build-android-apk.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK 35 & Build Tools
+        run: |
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Sync asset_statements URL if custom web_url provided
+        env:
+          APP_URL: ${{ github.event.inputs.web_url || 'https://nguyentrungnotsafe.github.io/chesshard.io.vn/' }}
+        run: |
+          python3 - <<'PY'
+          import html, json, os, re
+          from urllib.parse import urlparse
+
+          app_url = os.environ["APP_URL"].strip()
+          parsed = urlparse(app_url)
+          origin = f"{parsed.scheme or 'https'}://{parsed.netloc}"
+          statements = json.dumps([{
+              "relation": ["delegate_permission/common.handle_all_urls"],
+              "target": {"namespace": "web", "site": origin},
+          }])
+          escaped = html.escape(statements, quote=True)
+          path = "android/app/src/main/res/values/strings.xml"
+          with open(path, "r", encoding="utf-8") as f:
+              content = f.read()
+          updated = re.sub(
+              r'<string name="asset_statements" translatable="false">.*?</string>',
+              f'<string name="asset_statements" translatable="false">{escaped}</string>',
+              content,
+              flags=re.DOTALL,
+          )
+          with open(path, "w", encoding="utf-8") as f:
+              f.write(updated)
+          print("Configured TWA origin:", origin)
+          PY
+
+      - name: Check signing configuration
+        id: signing
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KS_B64" ] && [ -n "$KS_PASS" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASS" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/chesshard-release.jks"
+            echo "mode=release" >> "$GITHUB_OUTPUT"
+            echo "keystore_path=$RUNNER_TEMP/chesshard-release.jks" >> "$GITHUB_OUTPUT"
+          else
+            echo "mode=debug" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build Android APK
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ steps.signing.outputs.keystore_path }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          APP_URL: ${{ github.event.inputs.web_url || 'https://nguyentrungnotsafe.github.io/chesshard.io.vn/' }}
+          VERSION_NAME: ${{ github.event.inputs.version_name || '1.0.0' }}
+          VERSION_CODE: ${{ github.event.inputs.version_code || github.run_number }}
+        run: |
+          if [ "${{ steps.signing.outputs.mode }}" = "release" ]; then
+            gradle assembleRelease bundleRelease \
+              -PappUrl="$APP_URL" \
+              -PversionName="$VERSION_NAME" \
+              -PversionCode="$VERSION_CODE" \
+              --no-daemon
+            cp app/build/outputs/apk/release/app-release.apk ../ChessHard.apk
+            cp app/build/outputs/bundle/release/app-release.aab ../ChessHard.aab
+          else
+            gradle assembleDebug \
+              -PappUrl="$APP_URL" \
+              -PversionName="$VERSION_NAME" \
+              -PversionCode="$VERSION_CODE" \
+              --no-daemon
+            cp app/build/outputs/apk/debug/app-debug.apk ../ChessHard.apk
+          fi
+
+      - name: Print SHA-256 fingerprint for fullscreen TWA (assetlinks.json)
+        env:
+          MODE: ${{ steps.signing.outputs.mode }}
+          KS_PATH: ${{ steps.signing.outputs.keystore_path }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          if [ "$MODE" = "release" ]; then
+            FP=$(keytool -list -v -keystore "$KS_PATH" -storepass "$KS_PASS" -alias "$KEY_ALIAS" 2>/dev/null | grep -m1 "SHA256:" | awk '{print $2}')
+          else
+            FP=$(keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey 2>/dev/null | grep -m1 "SHA256:" | awk '{print $2}')
+          fi
+          {
+            echo "## ChessHard Android APK đã sẵn sàng!"
+            echo ""
+            echo "- Chế độ ký: \`$MODE\`"
+            echo "- Package ID: \`vn.io.chesshard.app\`"
+            echo "- SHA-256 Fingerprint: \`${FP:-N/A}\`"
+            echo ""
+            echo "Để ẩn hoàn toàn thanh địa chỉ Chrome (chạy toàn màn hình), tạo file \`public/.well-known/assetlinks.json\` với nội dung:"
+            echo '```json'
+            echo '[{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"android_app","package_name":"vn.io.chesshard.app","sha256_cert_fingerprints":["'"${FP:-PASTE_SHA256_HERE}"'"]}}]'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload ChessHard.apk artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChessHard-Android-APK
+          path: |
+            ChessHard.apk
+            ChessHard.aab
+          if-no-files-found: error
+          retention-days: 30
