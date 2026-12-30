@@ -32,28 +32,49 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android SDK 35 & Build Tools
+      - name: Configure pre-installed Android SDK 35
         run: |
-          yes | sdkmanager --licenses >/dev/null 2>&1 || true
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          printf 'sdk.dir=%s\n' "$SDK_ROOT" > android/local.properties
+
+          SDKMANAGER="$(command -v sdkmanager || true)"
+          if [ -z "$SDKMANAGER" ]; then
+            SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f 2>/dev/null | sort -V | tail -n1 || true)"
+          fi
+          if [ -z "$SDKMANAGER" ] || [ ! -x "$SDKMANAGER" ]; then
+            echo "ERROR: sdkmanager not found under $SDK_ROOT"
+            ls -la "$SDK_ROOT" || true
+            exit 1
+          fi
+
+          echo "Using SDK_ROOT=$SDK_ROOT"
+          echo "Using sdkmanager=$SDKMANAGER"
+
+          set +o pipefail
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
+          set -o pipefail
+
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
 
       - name: Set up Gradle 8.9
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '8.9'
 
-      - name: Sync asset_statements URL if custom web_url provided
+      - name: Sync asset_statements URL
         env:
           APP_URL: ${{ github.event.inputs.web_url || 'https://nguyentrungnotsafe.github.io/chesshard.io.vn/' }}
         run: |
@@ -72,12 +93,14 @@ jobs:
           path = "android/app/src/main/res/values/strings.xml"
           with open(path, "r", encoding="utf-8") as f:
               content = f.read()
-          updated = re.sub(
+          updated, count = re.subn(
               r'<string name="asset_statements" translatable="false">.*?</string>',
               f'<string name="asset_statements" translatable="false">{escaped}</string>',
               content,
               flags=re.DOTALL,
           )
+          if count == 0:
+              raise RuntimeError("Could not find asset_statements in strings.xml")
           with open(path, "w", encoding="utf-8") as f:
               f.write(updated)
           print("Configured TWA origin:", origin)
@@ -115,7 +138,7 @@ jobs:
               -PappUrl="$APP_URL" \
               -PversionName="$VERSION_NAME" \
               -PversionCode="$VERSION_CODE" \
-              --no-daemon
+              --no-daemon --stacktrace
             cp app/build/outputs/apk/release/app-release.apk ../ChessHard.apk
             cp app/build/outputs/bundle/release/app-release.aab ../ChessHard.aab
           else
@@ -123,21 +146,22 @@ jobs:
               -PappUrl="$APP_URL" \
               -PversionName="$VERSION_NAME" \
               -PversionCode="$VERSION_CODE" \
-              --no-daemon
+              --no-daemon --stacktrace
             cp app/build/outputs/apk/debug/app-debug.apk ../ChessHard.apk
           fi
 
-      - name: Print SHA-256 fingerprint for fullscreen TWA (assetlinks.json)
+      - name: Print SHA-256 fingerprint for fullscreen TWA
         env:
           MODE: ${{ steps.signing.outputs.mode }}
           KS_PATH: ${{ steps.signing.outputs.keystore_path }}
           KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
-          if [ "$MODE" = "release" ]; then
-            FP=$(keytool -list -v -keystore "$KS_PATH" -storepass "$KS_PASS" -alias "$KEY_ALIAS" 2>/dev/null | grep -m1 "SHA256:" | awk '{print $2}')
-          else
-            FP=$(keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey 2>/dev/null | grep -m1 "SHA256:" | awk '{print $2}')
+          FP=""
+          if [ "$MODE" = "release" ] && [ -f "$KS_PATH" ]; then
+            FP=$(keytool -list -v -keystore "$KS_PATH" -storepass "$KS_PASS" -alias "$KEY_ALIAS" 2>/dev/null | awk '/SHA256:/{print $2; exit}' || true)
+          elif [ -f "$HOME/.android/debug.keystore" ]; then
+            FP=$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey 2>/dev/null | awk '/SHA256:/{print $2; exit}' || true)
           fi
           {
             echo "## ChessHard Android APK đã sẵn sàng!"
@@ -146,14 +170,14 @@ jobs:
             echo "- Package ID: \`vn.io.chesshard.app\`"
             echo "- SHA-256 Fingerprint: \`${FP:-N/A}\`"
             echo ""
-            echo "Để ẩn hoàn toàn thanh địa chỉ Chrome (chạy toàn màn hình), tạo file \`public/.well-known/assetlinks.json\` với nội dung:"
+            echo "Để ẩn thanh địa chỉ Chrome (chạy toàn màn hình), tạo file \`public/.well-known/assetlinks.json\` với nội dung:"
             echo '```json'
             echo '[{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"android_app","package_name":"vn.io.chesshard.app","sha256_cert_fingerprints":["'"${FP:-PASTE_SHA256_HERE}"'"]}}]'
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload ChessHard.apk artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: ChessHard-Android-APK
           path: |

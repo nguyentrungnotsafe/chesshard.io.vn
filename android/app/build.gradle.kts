@@ -41,7 +41,6 @@ android {
 
         resValue("string", "launch_url", appUrl)
         resValue("string", "app_host", appHost)
-        resValue("string", "provider_authority", "$applicationId.fileprovider")
 
         manifestPlaceholders["appHost"] = appHost
         manifestPlaceholders["appPathPrefix"] = appPathPrefix
