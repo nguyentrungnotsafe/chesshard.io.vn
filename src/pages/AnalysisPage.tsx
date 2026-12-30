@@ -26,6 +26,7 @@ import { useApp } from '../context/AppContext';
 import { sharedStockfish } from '../engine/stockfishEngine';
 import { saveAnalysisToFirestore } from '../services/database';
 import { getLocalAnalysis, saveLocalAnalysis } from '../services/localStore';
+import { apiUrl } from '../services/trungService';
 import type {
   AnalyzedMove,
   EngineScore,
@@ -441,7 +442,7 @@ export const AnalysisPage: React.FC = () => {
     if (!activeMove) return;
     setAiCoachLoading(true);
     try {
-      const res = await fetch('/api/coach', {
+      const res = await fetch(apiUrl('/api/coach'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

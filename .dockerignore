@@ -1,0 +1,14 @@
+node_modules
+dist
+dev-dist
+android
+desktop
+.git
+.github
+.aistudio
+.env*
+!.env.example
+*.log
+*.md
+public/assets/aistudio
+functions

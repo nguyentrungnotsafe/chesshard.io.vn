@@ -15,7 +15,7 @@ Nền tảng cờ vua trực tuyến hiệu năng cao với giao diện tối �
 - **Kết bạn & Nhắn tin gọn gàng**: nút biểu tượng **Kết bạn & Nhắn tin** ở góc trái trên và biểu tượng **Thông báo** ở góc phải trên.
 - **Tài khoản & Đồng bộ đám mây**: đăng nhập Google hoặc Email & mật khẩu, tự động đồng bộ lịch sử ván đấu, hồ sơ và cài đặt cá nhân trên mọi thiết bị.
 - **Bảng xếp hạng trực tiếp**: Tổng thể, Bullet, Blitz, Rapid (tối thiểu 5 ván xếp hạng; chỉ hiển thị dữ liệu thật).
-- **Phân tích hậu kỳ chuyên sâu**: đánh giá từng nước đi, ACPL, độ chính xác ước tính, biểu đồ lợi thế tương tác, mũi tên nước tốt nhất/sai lầm và giải thích tiếng Việt qua **HLV Trung**.
+- **Phân tích hậu kỳ chuyên sâu**: đánh giá từng nước đi, ACPL, độ chính xác ước tính, biểu đồ lợi thế tương tác, mũi tên nước tốt nhất/sai lầm và giải thích tiếng Việt qua **HLV Trung** kèm giọng nam **Microsoft Azure AI Speech (`vi-VN-NamMinhNeural`)** (hỗ trợ dự phòng **Google Cloud TTS** trên máy chủ).
 - **Tối ưu đa thiết bị**: giao diện thích ứng mượt cho **iPhone** (hỗ trợ tai thỏ/Dynamic Island, không tự phóng to ô nhập), **Android** và **Windows**, hỗ trợ cài đặt PWA.
 
 ---
@@ -61,6 +61,8 @@ chesshard.io.vn/
 │   ├── deploy-pages.yml        # Tự động build & triển khai web lên GitHub Pages
 │   ├── build-android-apk.yml   # Tự động build ChessHard.apk
 │   └── build-windows-exe.yml   # Tự động build ChessHard Setup & Portable .exe
+├── Dockerfile                  # Đóng gói máy chủ triển khai lên Google Cloud Run
+├── GOOGLE_CLOUD_RUN.md         # Hướng dẫn kết nối Google Cloud Run & giọng nói HLV Trung
 ├── IOS_WEBCLIP.md              # Hướng dẫn chi tiết WebClip toàn màn hình iOS
 ├── ANDROID_APK.md              # Hướng dẫn chi tiết bản Android APK
 ├── WINDOWS_EXE.md              # Hướng dẫn chi tiết bản Windows EXE

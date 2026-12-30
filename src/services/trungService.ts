@@ -30,7 +30,7 @@ export interface TrungTtsResponse {
   audioBase64: string;
   mimeType: string;
   voice: MaleVoiceId;
-  provider?: 'azure_official' | 'azure_edge_open';
+  provider?: 'azure_official' | 'azure_edge_open' | 'google_cloud_tts';
   azureVoice?: string;
 }
 
@@ -59,8 +59,20 @@ export interface TrungHealthStatus {
   staticHost?: boolean;
 }
 
+export function getApiBaseUrl(): string {
+  const raw = String(import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
+  return /^https?:\/\//i.test(raw) ? raw : '';
+}
+
+export function apiUrl(path: string): string {
+  const base = getApiBaseUrl();
+  const normalized = path.startsWith('/') ? path : `/${path}`;
+  return base ? `${base}${normalized}` : normalized;
+}
+
 export function isKnownStaticHost(): boolean {
   if (typeof window === 'undefined') return false;
+  if (getApiBaseUrl()) return false;
   return /(?:^|\.)github\.io$/i.test(window.location.hostname) || import.meta.env.BASE_URL !== '/';
 }
 
@@ -79,7 +91,7 @@ export async function fetchTrungHealth(): Promise<TrungHealthStatus> {
     };
   }
   try {
-    const res = await fetch('/api/health');
+    const res = await fetch(apiUrl('/api/health'));
     if (!res.ok || !isJsonResponse(res)) {
       return {
         coachTrungAvailable: false,
@@ -135,7 +147,7 @@ export async function requestTrungChat(payload: {
 
   let res: Response;
   try {
-    res = await fetch('/api/coach/trung/chat', {
+    res = await fetch(apiUrl('/api/coach/trung/chat'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
@@ -185,7 +197,7 @@ export async function requestTrungTts(
 
   let res: Response;
   try {
-    res = await fetch('/api/coach/trung/tts', {
+    res = await fetch(apiUrl('/api/coach/trung/tts'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),

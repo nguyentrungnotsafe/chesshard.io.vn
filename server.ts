@@ -39,10 +39,30 @@ const azureSpeechRegion = process.env.AZURE_SPEECH_REGION?.trim() || '';
 const hasAzureOfficial = Boolean(azureSpeechKey && azureSpeechRegion);
 const AZURE_VOICE_NAME = 'vi-VN-NamMinhNeural';
 
-const AZURE_VOICE_PRESETS: Record<string, { pitch: string; rate: string }> = {
-  Charon: { pitch: '-4Hz', rate: '+0%' },
-  Fenrir: { pitch: '-8Hz', rate: '-4%' },
-  Puck: { pitch: '+4Hz', rate: '+4%' },
+// Optional Google Cloud Text-to-Speech fallback (used only if Azure Speech fails)
+const googleTtsApiKey = process.env.GOOGLE_TTS_API_KEY?.trim() || '';
+const hasGoogleCloudTts = Boolean(googleTtsApiKey);
+const GOOGLE_TTS_VOICE_NAME = 'vi-VN-Wavenet-B';
+
+const DEFAULT_ALLOWED_ORIGINS = [
+  'https://nguyentrungnotsafe.github.io',
+  'https://chesshard.io.vn',
+  'https://www.chesshard.io.vn',
+  'http://localhost:3000',
+  'http://127.0.0.1:3000',
+];
+
+const extraAllowedOrigins = (process.env.ALLOWED_ORIGINS || '')
+  .split(',')
+  .map((s) => s.trim().replace(/\/+$/, ''))
+  .filter((s) => /^https?:\/\//i.test(s));
+
+const ALLOWED_ORIGINS = new Set([...DEFAULT_ALLOWED_ORIGINS, ...extraAllowedOrigins]);
+
+const AZURE_VOICE_PRESETS: Record<string, { pitch: string; rate: string; gPitch: number; gRate: number }> = {
+  Charon: { pitch: '-4Hz', rate: '+0%', gPitch: -1.5, gRate: 1.0 },
+  Fenrir: { pitch: '-8Hz', rate: '-4%', gPitch: -3.0, gRate: 0.96 },
+  Puck: { pitch: '+4Hz', rate: '+4%', gPitch: 1.2, gRate: 1.04 },
 };
 
 const SQUARE_RE = /^[a-h][1-8]$/;
@@ -171,6 +191,38 @@ async function synthesizeWithAzureEdgeOpen(text: string, presetKey: string): Pro
   });
 }
 
+async function synthesizeWithGoogleCloudTts(text: string, presetKey: string): Promise<Buffer> {
+  const preset = AZURE_VOICE_PRESETS[presetKey] ?? AZURE_VOICE_PRESETS.Charon;
+  const res = await fetch('https://texttospeech.googleapis.com/v1/text:synthesize', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Goog-Api-Key': googleTtsApiKey,
+    },
+    body: JSON.stringify({
+      input: { text },
+      voice: {
+        languageCode: 'vi-VN',
+        name: GOOGLE_TTS_VOICE_NAME,
+        ssmlGender: 'MALE',
+      },
+      audioConfig: {
+        audioEncoding: 'MP3',
+        speakingRate: preset.gRate,
+        pitch: preset.gPitch,
+      },
+    }),
+  });
+  if (!res.ok) {
+    throw new Error(`Google Cloud TTS HTTP ${res.status}`);
+  }
+  const data = (await res.json()) as { audioContent?: string };
+  if (!data.audioContent) {
+    throw new Error('Google Cloud TTS returned empty audioContent');
+  }
+  return Buffer.from(data.audioContent, 'base64');
+}
+
 type ApiErrorCode = 'CREDITS_DEPLETED' | 'RATE_LIMITED' | 'AUTH_ERROR' | 'NOT_FOUND' | 'UPSTREAM_ERROR';
 
 let geminiCreditsCooldownUntil = 0;
@@ -226,6 +278,23 @@ const CREDITS_DEPLETED_MSG =
 const app = express();
 app.use(express.json({ limit: '1mb' }));
 
+// Strict CORS allowlist so GitHub Pages, iOS WebClip, Android APK, and Windows EXE can reach Cloud Run APIs safely
+app.use('/api', (req, res, next) => {
+  const origin = req.headers.origin;
+  if (typeof origin === 'string' && ALLOWED_ORIGINS.has(origin.replace(/\/+$/, ''))) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    res.setHeader('Access-Control-Max-Age', '86400');
+  }
+  if (req.method === 'OPTIONS') {
+    res.status(204).end();
+    return;
+  }
+  next();
+});
+
 // Health check
 app.get('/api/health', (_req, res) => {
   res.json({
@@ -236,6 +305,7 @@ app.get('/api/health', (_req, res) => {
     coachTtsAvailable: true,
     coachTtsProvider: hasAzureOfficial ? 'azure_official' : 'azure_edge_open',
     coachTtsVoice: AZURE_VOICE_NAME,
+    googleCloudTtsBackupAvailable: hasGoogleCloudTts,
     geminiCreditsDepleted: Date.now() < geminiCreditsCooldownUntil,
   });
 });
@@ -588,8 +658,28 @@ app.post('/api/coach/trung/tts', async (req, res) => {
       azureVoice: AZURE_VOICE_NAME,
       cached: false,
     });
-  } catch (err) {
-    console.warn('Coach Trung Azure Speech TTS error:', err instanceof Error ? err.message : String(err));
+  } catch (azureErr) {
+    console.warn('Coach Trung Azure Speech TTS error:', azureErr instanceof Error ? azureErr.message : String(azureErr));
+    if (hasGoogleCloudTts) {
+      try {
+        const gKey = `google|${selectedVoice}|${safeText}`;
+        const gCached = getCachedAzureAudio(gKey);
+        const gBuf = gCached ?? (await synthesizeWithGoogleCloudTts(safeText, selectedVoice));
+        if (!gCached) setCachedAzureAudio(gKey, gBuf);
+        res.json({
+          ok: true,
+          audioBase64: gBuf.toString('base64'),
+          mimeType: 'audio/mpeg',
+          voice: selectedVoice,
+          provider: 'google_cloud_tts',
+          azureVoice: GOOGLE_TTS_VOICE_NAME,
+          cached: Boolean(gCached),
+        });
+        return;
+      } catch (googleErr) {
+        console.warn('Coach Trung Google Cloud TTS fallback error:', googleErr instanceof Error ? googleErr.message : String(googleErr));
+      }
+    }
     res.status(502).json({
       ok: false,
       code: 'AZURE_TTS_ERROR',
