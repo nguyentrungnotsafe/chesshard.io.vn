@@ -23,6 +23,10 @@ export interface AICharacter {
   descriptionVi: string;
   avatarPublicPath: string;
   initials: string;
+  /** Optional ISO timestamp when the character was added. */
+  createdAt?: string;
+  /** Optional ISO timestamp when the character automatically expires and is removed. */
+  expiresAt?: string;
   /** Mapped Stockfish difficulty configuration calibrated to match the character's ELO. */
   difficulty: AIDifficulty;
   /** Short Vietnamese reactions (with optional real recorded voice clips). */
@@ -357,25 +361,147 @@ export const AI_CHARACTERS: AICharacter[] = [
       ],
     },
   },
+  {
+    id: 'pham_hai_long',
+    name: 'Phạm Hải Long',
+    elo: 723,
+    titleVi: 'Nhân vật sự kiện · 30 ngày',
+    descriptionVi: 'Lối đánh tự nhiên, sôi nổi và hay tạo thế bất ngờ — rất vui để luyện cờ tầm trung cấp.',
+    avatarPublicPath: 'assets/aistudio/received_1749781373155252_c70ffd79.jpeg',
+    initials: 'HL',
+    createdAt: '2026-12-31T12:26:21.000Z',
+    expiresAt: '2027-01-30T12:26:21.000Z',
+    difficulty: {
+      level: 4,
+      name: 'Phạm Hải Long',
+      labelVi: 'Nhân vật · 723 ELO',
+      labelEn: 'Character · 723 ELO',
+      estimatedLabel: '723',
+      skillLevel: 3,
+      uciLimitStrength: true,
+      uciElo: 1320,
+      depth: 3,
+      moveTimeMs: 290,
+      multiPv: 4,
+      errorRate: 0.46,
+      maxBlunderCp: 340,
+    },
+    reactions: {
+      start: [
+        {
+          text: 'Anh ơi em mới chơi… chơi cờ nhẹ nhàng thôi nha.',
+          audioPublicPath: 'audio/phl/start_chao.mp3',
+        },
+      ],
+      move: [
+        {
+          text: 'Có trình không? Chi chi chi, bô bô, đan đan!',
+          audioPublicPath: 'audio/phl/taunt_co_trinh_khong.mp3',
+        },
+        { text: 'Đi nước này thử xem bạn đỡ kiểu gì nè!' },
+        { text: 'Mình đang tính một chiêu hay lắm đây.' },
+        { text: 'Cẩn thận nha, bàn cờ bắt đầu nóng lên rồi đấy.' },
+        { text: 'Khoan, để mình ngó kỹ cánh kia chút đã.' },
+      ],
+      capture: [
+        {
+          text: 'Có trình không? Chi chi chi, bô bô, đan đan!',
+          audioPublicPath: 'audio/phl/taunt_co_trinh_khong.mp3',
+        },
+        { text: 'Cảm ơn nha, mình xin nhẹ quân này nhé.' },
+      ],
+      playerCaptures: [
+        {
+          text: 'Thôi mất ăn, mất cờ rồi!',
+          audioPublicPath: 'audio/phl/player_capture_mat_co.mp3',
+        },
+        {
+          text: 'Ái chà, đẳng cấp nhỉ!',
+          audioPublicPath: 'audio/phl/praise_dang_cap.mp3',
+        },
+      ],
+      givesCheck: [
+        {
+          text: 'Để ý Vua đi cu! Mất cờ bây giờ!',
+          audioPublicPath: 'audio/phl/check_de_y_vua.mp3',
+        },
+      ],
+      getsChecked: [
+        {
+          text: 'Mày định chiếu tao à thằng chó?',
+          audioPublicPath: 'audio/phl/checked_dinh_chieu.mp3',
+        },
+      ],
+      playerWins: [
+        {
+          text: 'Thôi… thua rồi, mất ăn…',
+          audioPublicPath: 'audio/phl/lose_thua_roi.mp3',
+        },
+      ],
+      characterWins: [
+        {
+          text: 'Ô, thắng rồi à? Nhanh vậy à? Quá đơn giản!',
+          audioPublicPath: 'audio/phl/win_qua_don_gian.mp3',
+        },
+      ],
+      draw: [
+        { text: 'Hòa luôn! Hai đứa ngang sức quá chừng.' },
+      ],
+    },
+  },
 ];
 
-export function getAiCharacterById(characterId?: string | null): AICharacter | null {
-  if (!characterId) return null;
-  return AI_CHARACTERS.find((c) => c.id === characterId) ?? null;
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+export function isAiCharacterExpired(character: AICharacter, nowMs: number = Date.now()): boolean {
+  if (!character.expiresAt) return false;
+  const expiryMs = Date.parse(character.expiresAt);
+  if (!Number.isFinite(expiryMs)) return false;
+  return nowMs >= expiryMs;
 }
 
-export function getAiCharacterByPlayerId(playerId?: string | null): AICharacter | null {
+export function getActiveAiCharacters(nowMs: number = Date.now()): AICharacter[] {
+  return AI_CHARACTERS.filter((character) => !isAiCharacterExpired(character, nowMs));
+}
+
+export function getAiCharacterDaysRemaining(
+  character: AICharacter,
+  nowMs: number = Date.now(),
+): number | null {
+  if (!character.expiresAt) return null;
+  const expiryMs = Date.parse(character.expiresAt);
+  if (!Number.isFinite(expiryMs)) return null;
+  const diff = expiryMs - nowMs;
+  if (diff <= 0) return 0;
+  return Math.max(1, Math.ceil(diff / MS_PER_DAY));
+}
+
+export function getAiCharacterById(
+  characterId?: string | null,
+  nowMs: number = Date.now(),
+): AICharacter | null {
+  if (!characterId) return null;
+  const found = AI_CHARACTERS.find((c) => c.id === characterId) ?? null;
+  if (!found || isAiCharacterExpired(found, nowMs)) return null;
+  return found;
+}
+
+export function getAiCharacterByPlayerId(
+  playerId?: string | null,
+  nowMs: number = Date.now(),
+): AICharacter | null {
   if (!playerId || !playerId.startsWith('bot_')) return null;
   const id = playerId.slice(4);
-  return getAiCharacterById(id);
+  return getAiCharacterById(id, nowMs);
 }
 
 export function resolveAiOpponent(
   characterId: string | null | undefined,
   level: number,
   levels: AIDifficulty[],
+  nowMs: number = Date.now(),
 ): { character: AICharacter | null; difficulty: AIDifficulty; opponentId: string; opponentLabel: string } {
-  const character = getAiCharacterById(characterId);
+  const character = getAiCharacterById(characterId, nowMs);
   if (character) {
     return {
       character,

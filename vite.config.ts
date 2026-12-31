@@ -98,12 +98,12 @@ export default defineConfig(() => {
               },
             },
             {
-              urlPattern: /\/audio\/nht\/.*\.mp3$/i,
+              urlPattern: /\/audio\/(nht|phl)\/.*\.mp3$/i,
               handler: 'CacheFirst',
               options: {
-                cacheName: 'chesshard-nht-voice',
+                cacheName: 'chesshard-character-voice',
                 expiration: {
-                  maxEntries: 30,
+                  maxEntries: 50,
                   maxAgeSeconds: 60 * 60 * 24 * 365,
                 },
                 cacheableResponse: {

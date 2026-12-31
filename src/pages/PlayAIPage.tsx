@@ -33,9 +33,10 @@ import type {
   TerminationReason,
 } from '../types/chess';
 import {
-  AI_CHARACTERS,
   formatAiOpponentLabel,
+  getActiveAiCharacters,
   getAiCharacterById,
+  getAiCharacterDaysRemaining,
   pickChaoticMoveUci,
   pickCharacterFinishLine,
   pickCharacterLine,
@@ -133,9 +134,23 @@ export const PlayAIPage: React.FC = () => {
     }
   }, [settings.soundEnabled]);
 
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const activeCharacters = useMemo(() => getActiveAiCharacters(nowMs), [nowMs]);
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    if (selectedCharacterId && !activeCharacters.some((c) => c.id === selectedCharacterId)) {
+      setSelectedCharacterId(null);
+    }
+  }, [activeCharacters, selectedCharacterId]);
+
   const resolvedOpponent = useMemo(
-    () => resolveAiOpponent(selectedCharacterId, selectedLevel, AI_LEVELS),
-    [selectedCharacterId, selectedLevel],
+    () => resolveAiOpponent(selectedCharacterId, selectedLevel, AI_LEVELS, nowMs),
+    [selectedCharacterId, selectedLevel, nowMs],
   );
   const selectedCharacter = resolvedOpponent.character;
   const selectedDiff = resolvedOpponent.difficulty;
@@ -724,13 +739,14 @@ export const PlayAIPage: React.FC = () => {
                 </span>
               </div>
 
-              <div className={`grid gap-3 ${AI_CHARACTERS.length === 1 ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'}`}>
-                {AI_CHARACTERS.map((char, idx) => {
+              <div className={`grid gap-3 ${activeCharacters.length === 1 ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'}`}>
+                {activeCharacters.map((char, idx) => {
                   const active = selectedCharacterId === char.id;
+                  const daysLeft = getAiCharacterDaysRemaining(char, nowMs);
                   const isWideOddCard =
-                    AI_CHARACTERS.length > 1 &&
-                    AI_CHARACTERS.length % 2 === 1 &&
-                    idx === AI_CHARACTERS.length - 1;
+                    activeCharacters.length > 1 &&
+                    activeCharacters.length % 2 === 1 &&
+                    idx === activeCharacters.length - 1;
                   return (
                     <button
                       key={char.id}
@@ -752,10 +768,19 @@ export const PlayAIPage: React.FC = () => {
                         </p>
                         <p className="text-[12px] text-[#8E97A6] truncate">
                           <span className="font-mono-num text-[#6BB0FF]">ELO {char.elo}</span>
-                          <span aria-hidden="true"> · </span>
-                          <span>{char.titleVi}</span>
+                          {daysLeft !== null ? (
+                            <>
+                              <span aria-hidden="true"> · </span>
+                              <span className="text-[#CBB47E] tabular-nums">Còn {daysLeft} ngày</span>
+                            </>
+                          ) : (
+                            <>
+                              <span aria-hidden="true"> · </span>
+                              <span>{char.titleVi}</span>
+                            </>
+                          )}
                         </p>
-                        {(AI_CHARACTERS.length === 1 || isWideOddCard) && (
+                        {(activeCharacters.length === 1 || isWideOddCard) && (
                           <p className="text-[12.5px] text-[#7D8696] leading-snug line-clamp-1">
                             {char.descriptionVi}
                           </p>
@@ -869,6 +894,14 @@ export const PlayAIPage: React.FC = () => {
                     <span className="text-[12px] font-mono-num text-[#6BB0FF]">
                       ELO {selectedCharacter.elo}
                     </span>
+                    {(() => {
+                      const daysLeft = getAiCharacterDaysRemaining(selectedCharacter, nowMs);
+                      return daysLeft !== null ? (
+                        <span className="text-[11.5px] text-[#CBB47E] tabular-nums">
+                          · Còn {daysLeft} ngày
+                        </span>
+                      ) : null;
+                    })()}
                   </div>
                   <p className="text-[12px] text-[#8E97A6] leading-snug line-clamp-2">
                     {selectedCharacter.descriptionVi}

@@ -6,8 +6,11 @@ import {
   AI_CHARACTERS,
   buildPublicAssetUrl,
   formatAiOpponentLabel,
+  getActiveAiCharacters,
   getAiCharacterById,
   getAiCharacterByPlayerId,
+  getAiCharacterDaysRemaining,
+  isAiCharacterExpired,
   pickChaoticMoveUci,
   pickCharacterFinishLine,
   pickCharacterLine,
@@ -221,4 +224,82 @@ test('AI_CHARACTERS includes Nguyễn Hoàng Tuấn with ELO 2217 and avatar on 
   const timeoutWin = pickCharacterFinishLine(tuan, 'characterWins', { isCheckmate: false, opponentColor: 'b' });
   assert.equal(timeoutWin.audioPublicPath, undefined);
 });
+
+test('AI_CHARACTERS includes Phạm Hải Long with ELO 723, avatar on disk, and 30-day auto-expiry', () => {
+  const long = AI_CHARACTERS.find((c) => c.id === 'pham_hai_long');
+  assert.ok(long);
+  assert.equal(long.name, 'Phạm Hải Long');
+  assert.equal(long.elo, 723);
+  assert.equal(long.difficulty.estimatedLabel, '723');
+  assert.equal(long.avatarPublicPath, 'assets/aistudio/received_1749781373155252_c70ffd79.jpeg');
+
+  const avatarPath = path.resolve(process.cwd(), 'public', long.avatarPublicPath);
+  assert.equal(fs.existsSync(avatarPath), true, `Missing Phạm Hải Long avatar: ${avatarPath}`);
+
+  assert.ok(long.createdAt && long.expiresAt);
+  const createdMs = Date.parse(long.createdAt);
+  const expiresMs = Date.parse(long.expiresAt);
+  assert.equal(expiresMs - createdMs, 30 * 24 * 60 * 60 * 1000);
+
+  // Active right after creation
+  assert.equal(isAiCharacterExpired(long, createdMs + 1000), false);
+  assert.equal(getAiCharacterDaysRemaining(long, createdMs + 1000), 30);
+  assert.ok(getActiveAiCharacters(createdMs + 1000).some((c) => c.id === 'pham_hai_long'));
+  assert.equal(getAiCharacterById('pham_hai_long', createdMs + 1000)?.name, 'Phạm Hải Long');
+
+  // Automatically removed at and after expiry
+  assert.equal(isAiCharacterExpired(long, expiresMs), true);
+  assert.equal(getAiCharacterDaysRemaining(long, expiresMs), 0);
+  assert.equal(getActiveAiCharacters(expiresMs).some((c) => c.id === 'pham_hai_long'), false);
+  assert.equal(getAiCharacterById('pham_hai_long', expiresMs), null);
+  assert.equal(getAiCharacterByPlayerId('bot_pham_hai_long', expiresMs), null);
+  assert.equal(resolveAiOpponent('pham_hai_long', 6, AI_LEVELS, expiresMs).character, null);
+
+  // Verify all 8 unique extracted voice clips exist on disk
+  const allVoiced = Array.from(
+    new Set(
+      Object.values(long.reactions)
+        .flat()
+        .map((l) => l.audioPublicPath)
+        .filter((p): p is string => Boolean(p)),
+    ),
+  );
+  assert.equal(allVoiced.length, 8);
+  for (const rel of allVoiced) {
+    const diskPath = path.resolve(process.cwd(), 'public', rel);
+    assert.equal(fs.existsSync(diskPath), true, `Missing PHL voice clip: ${diskPath}`);
+  }
+
+  // Exact move-accurate triggers
+  assert.equal(pickCharacterLine(long, 'start', 0).audioPublicPath, 'audio/phl/start_chao.mp3');
+  assert.equal(
+    pickCharacterMoveLine(long, { piece: 'q', inCheck: true, moveCount: 8 })?.audioPublicPath,
+    'audio/phl/check_de_y_vua.mp3',
+  );
+  assert.equal(
+    pickCharacterMoveLine(long, { piece: 'n', captured: true, moveCount: 6 })?.audioPublicPath,
+    'audio/phl/taunt_co_trinh_khong.mp3',
+  );
+  assert.equal(
+    pickCharacterPlayerMoveLine(long, { inCheck: true })?.audioPublicPath,
+    'audio/phl/checked_dinh_chieu.mp3',
+  );
+  const firstCap = pickCharacterPlayerMoveLine(long, { captured: true }, { random: () => 0 });
+  assert.equal(firstCap?.audioPublicPath, 'audio/phl/player_capture_mat_co.mp3');
+  const secondCap = pickCharacterPlayerMoveLine(
+    long,
+    { captured: true },
+    { avoidAudioPath: firstCap?.audioPublicPath, random: () => 0 },
+  );
+  assert.equal(secondCap?.audioPublicPath, 'audio/phl/praise_dang_cap.mp3');
+  assert.equal(
+    pickCharacterFinishLine(long, 'characterWins', { isCheckmate: true, opponentColor: 'w' }).audioPublicPath,
+    'audio/phl/win_qua_don_gian.mp3',
+  );
+  assert.equal(
+    pickCharacterFinishLine(long, 'playerWins', { isCheckmate: true, opponentColor: 'w' }).audioPublicPath,
+    'audio/phl/lose_thua_roi.mp3',
+  );
+});
+
 
